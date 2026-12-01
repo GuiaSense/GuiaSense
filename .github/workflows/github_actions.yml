@@ -7,30 +7,46 @@ on:
     branches: [ main ]
 
 jobs:
-  build-and-test:
+  check-package-json:
     runs-on: ubuntu-latest
-
+    outputs:
+      has_package_json: ${{ steps.check.outputs.has_package_json }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+      - id: check
+        name: Check if package.json exists
+        run: |
+          if [ -f package.json ]; then
+            echo "has_package_json=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_package_json=false" >> $GITHUB_OUTPUT
+          fi
 
+  test-node:
+    needs: check-package-json
+    if: needs.check-package-json.outputs.has_package_json == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
-
       - name: Install dependencies
         run: npm ci
-
       - name: Run npm test
         run: npm test
-
       - name: Run npm run test:extreme
         run: npm run test:extreme
-
       - name: Run npm run test:cpp
         run: npm run test:cpp
-
       - name: Run npm run scan:sast
         run: npm run scan:sast
+
+# Nota: O repositorio GuiaSense/GuiaSense nao contem package.json nem projeto Node.js.
+# Os jobs acima sao executados apenas se package.json existir. Caso contrario,
+# sao pulados (skipped) para nao quebrar o CI. Nao eh necessario criar package.json
+# pois este nao e um projeto JavaScript/TypeScript.
