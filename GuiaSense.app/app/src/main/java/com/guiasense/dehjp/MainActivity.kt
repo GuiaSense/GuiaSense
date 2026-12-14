@@ -69,6 +69,15 @@ class MainActivity : AppCompatActivity() {
     private var ultimoEstado: EstadoOculos? = null
     private var offsetServidorMs = 0L
 
+    // Bluetooth: é o que mantém os alertas funcionando sem internet.
+    private val pedirPermissaoBle =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+            if (r.values.any { !it }) {
+                showFeedback("Sem Bluetooth os alertas só chegam com internet.", erro = true)
+            }
+            iniciarServicoDeAlertas()
+        }
+
     private val pedirPermissaoNotificacao =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
             if (concedida) iniciarMonitoramento()
@@ -252,6 +261,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun iniciarMonitoramento() {
+        if (!OculosBle.temPermissoes(this)) pedirPermissaoBle.launch(OculosBle.permissoesNecessarias())
+        else iniciarServicoDeAlertas()
+    }
+
+    private fun iniciarServicoDeAlertas() {
         MonitorService.iniciar(this)
         showFeedback("Alertas ativados: o relógio vai vibrar com os obstáculos")
         handler.postDelayed({ atualizarBotaoMonitoramento() }, 300)

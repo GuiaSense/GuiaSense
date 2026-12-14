@@ -112,3 +112,15 @@ adb shell am instrument -w com.guiasense.dehjp.test/androidx.test.runner.Android
 | 9 | Ligar o óculos longe do Wi-Fi salvo | Aparece a rede `GuiaSense-Setup` (com senha `PORTAL_SENHA`); após 3 min reinicia |
 | 10 | Com o óculos ligado, soltar o fio do sensor (SDA/SCL) por alguns segundos | Em ~2 s a web mostra "Sensor com falha" (nunca "Livre") e o app vibra o aviso de sensor; ao religar, volta ao normal sozinho |
 | 11 | No app, tocar em **Garantir alertas com a tela apagada** | Pede para ignorar a otimização de bateria e abre o acesso a "Não perturbe"; sem isso o Android pode atrasar os alertas |
+
+## Funcionamento offline (Bluetooth)
+
+| Teste | Onde | O que prova |
+|---|---|---|
+| `test_pacote_ble` | firmware (`pio test -e native`) | pacote Bluetooth montado byte a byte |
+| `ProtocoloBleTest` (4 casos) | app (`./gradlew testDebugUnitTest`) | mesmos vetores decodificados no app; pacote inválido nunca vira alerta |
+| Simulação `wokwi_offline` | Wokwi | sem rede nenhuma, o log segue mostrando `Alerta: Leve/Media/Forte` ao girar o potenciômetro |
+| Simulação `wokwi` | Wokwi + site | ao conectar, o estado chega ao banco e o site fica "ao vivo" |
+
+O Bluetooth real (óculos ↔ celular) só pode ser testado com a placa e um celular: o Wokwi
+e o emulador Android não simulam BLE. Roteiro em [IMPLANTACAO.md](IMPLANTACAO.md#5-verificação-final-checklist).

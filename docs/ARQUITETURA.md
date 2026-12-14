@@ -4,11 +4,54 @@
 
 | Componente | Tecnologia | Responsabilidade |
 |---|---|---|
-| Óculos | ESP32-C3 Super Mini, VL53L0X, C++/Arduino | Medir, classificar o risco e publicar o estado |
+| Óculos | ESP32-C3 Super Mini, VL53L0X, C++/Arduino, NimBLE | Medir, classificar o risco e publicar o estado por **Bluetooth (sempre)** e pelo Firebase (quando há internet) |
 | Banco | Firebase Realtime Database + Auth anônima | Canal em tempo real entre óculos, app e web |
-| App Android | Kotlin, Material 3, Foreground Service | Alertar o usuário (notificação → relógio vibra) e configurar o alcance |
+| App Android | Kotlin, Material 3, Foreground Service, BLE | Alertar o usuário (notificação → relógio vibra) e configurar o alcance |
 | Relógio | Galaxy Watch / Wear OS (espelho de notificações) | Vibrar no pulso |
 | Painel web | HTML/CSS/JS + Firebase JS SDK 13 (versão *compat*, copiada em [vendor/firebase](../vendor/firebase/)) | Acompanhar ao vivo e configurar (familiares, demonstração) |
+
+## Funcionamento offline
+
+O alerta **não depende de internet**. São dois caminhos em paralelo, e o app usa o que
+chegar primeiro:
+
+```text
+                 ┌──── Bluetooth (BLE) ─── sempre, mesmo sem internet ────┐
+ Sensor → ESP32 ─┤                                                        ├→ App → notificação → relógio
+                 └──── Wi-Fi → Firebase ── quando há internet ────────────┘
+```
+
+| Parte | Com internet | Sem internet |
+|---|---|---|
+| Medição e classificação (loop principal do firmware) | ✔ | ✔ (não espera a rede) |
+| Alerta ao relógio | ✔ por Bluetooth e Firebase | ✔ por **Bluetooth** |
+| Alcance usado | o do banco, lido a cada 2 s | o **último salvo** na memória do óculos (NVS) |
+| Estado no banco / site ao vivo | ✔ | ✘ — ao reconectar, o óculos envia o estado atual na hora |
+| Mudar o alcance | ✔ | ✘ (só pela internet) |
+
+No firmware, Wi-Fi, Firebase e portal rodam numa **tarefa separada** (`tarefaRede`): uma
+chamada de rede lenta ou sem resposta nunca atrasa a medição nem o Bluetooth. No app, o
+dado do Bluetooth vale como "agora"; o do Firebase só é usado se for **mais novo**, então os
+dois caminhos não geram alerta duplicado (e o `DecisorAlerta` repete Média/Forte a cada 3 s
+como antes).
+
+### Protocolo Bluetooth (BLE)
+
+Serviço `6e8f0001-5a1d-4b2c-9f3e-6d7a0c1b2e40`, característica de estado
+`6e8f0002-…` (leitura + notificação), anunciado como **GuiaSense**. Pacote de 8 bytes,
+enviado na hora em que o nível muda e a cada 1 s:
+
+| Byte | Conteúdo |
+|---|---|
+| 0 | versão (1) |
+| 1 | nível: 0 Nenhuma, 1 Leve, 2 Média, 3 Forte |
+| 2 | bit 0 = sensor ok · bit 1 = óculos conectado ao Firebase |
+| 3 | reservado |
+| 4–5 | distância em mm, int16 little-endian (−1 = sem obstáculo) |
+| 6–7 | alcance em mm, uint16 little-endian |
+
+Codificação em `alerta.h` (`montarPacoteBle`) e decodificação em `ProtocoloBle.kt`, com os
+mesmos vetores de teste nos dois lados.
 
 ## Fluxo de um alerta
 
@@ -55,7 +98,7 @@ Regras de acesso e validação: [database.rules.json](../database.rules.json).
 
 ## Decisões técnicas
 
-- **Firebase em vez de Bluetooth direto**: o óculos funciona com qualquer celular/navegador e permite o painel web; custo: depende de internet (ver limitações).
+- **Bluetooth + Firebase**: o Bluetooth garante o alerta sem internet (celular perto do usuário); o Firebase permite configurar o alcance de qualquer lugar e acompanhar pelo site.
 - **Classificação no firmware**: o nível é calculado perto do sensor e vai em `vibracao_atual`; o app usa esse nível, e a web o recalcula a partir de distância e alcance para o modo simulado. Por isso as três implementações precisam dar a MESMA resposta.
 - **Comparação em milímetros inteiros** (`d·100 < alcance·40`, `d·100 < alcance·70`, `d < alcance`): em float/double o limite exato (ex.: 0,60 m com alcance 1,50 m) caía em níveis diferentes no firmware e no site. Os três códigos foram conferidos em 1,5 milhão de combinações de alcance × distância (resultado idêntico).
 - **Sensor com falha é um estado, não "livre"**: um timeout do VL53L0X deixou de virar "sem obstáculo". Três timeouts seguidos publicam `sensor_ok: false`; o firmware tenta religar o sensor a cada 5 s e o app avisa com vibração própria.
@@ -68,7 +111,8 @@ Regras de acesso e validação: [database.rules.json](../database.rules.json).
 
 ## Limitações conhecidas (trabalhos futuros)
 
-- **Depende de internet** nos dois lados (óculos e celular): sem Wi-Fi o óculos **não emite nenhum alerta local**. É a maior limitação de segurança do projeto. Futuro: BLE direto óculos → pulseira, ou um vibracall/buzzer no próprio óculos.
+- **Sem internet, o alerta depende do celular por perto** (Bluetooth). Se o celular ficar longe ou com o Bluetooth desligado, não há aviso. Futuro: motor de vibração no próprio óculos, ou pulseira BLE falando direto com o óculos.
+- O Bluetooth não exige pareamento: qualquer celular por perto com o app pode **ler** os alertas (não pode alterar nada).
 - **Login anônimo + `auth != null`** deixa qualquer visitante ler e escrever nos dois nós (as regras validam tipos e faixas, mas não distinguem o óculos de um estranho). Futuro: conta própria para o óculos (custom token), `estado_dispositivo` gravável só por ela e `configuracoes/$uid` só pelo dono (`auth.uid === $uid`), ou Firebase App Check.
 - **O portal Wi-Fi do óculos** usa HTTP (o ESP32 não tem TLS nesse servidor); a proteção é a rede WPA2 `GuiaSense-Setup` com `PORTAL_SENHA`. Futuro: botão físico para ligar o modo de configuração.
 - **O painel não pode ser protegido contra *iframe* por cabeçalho** no GitHub Pages (`frame-ancestors` não funciona em `<meta>`): há um script (`anti-iframe.js`) que esconde a página quando embutida. Hospedagem com cabeçalhos (ex.: Firebase Hosting) resolve de vez.

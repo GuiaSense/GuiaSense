@@ -136,4 +136,36 @@ class SaudeSensor {
   uint8_t seguidos_ = 0;
 };
 
+// ----------------------------------------------------------------------------
+// Pacote Bluetooth (BLE): caminho direto óculos → celular, que funciona SEM
+// internet. O app decodifica em ProtocoloBle.kt (mesmos casos de teste).
+//   byte 0      versão do protocolo (1)
+//   byte 1      nível (0 Nenhuma, 1 Leve, 2 Média, 3 Forte)
+//   byte 2      bit 0 = sensor ok | bit 1 = conectado ao Firebase
+//   byte 3      reservado (0)
+//   bytes 4..5  distância em mm, int16 little-endian (-1 = sem obstáculo)
+//   bytes 6..7  alcance máximo em mm, uint16 little-endian
+constexpr uint8_t BLE_VERSAO = 1;
+constexpr size_t BLE_TAMANHO = 8;
+// UUIDs do serviço e da característica (o app procura o óculos por este serviço).
+#define GUIASENSE_BLE_SERVICO "6e8f0001-5a1d-4b2c-9f3e-6d7a0c1b2e40"
+#define GUIASENSE_BLE_ESTADO  "6e8f0002-5a1d-4b2c-9f3e-6d7a0c1b2e40"
+
+inline void montarPacoteBle(uint8_t out[BLE_TAMANHO], Nivel nivel, int32_t distancia_mm,
+                            bool sensorOk, bool online, int32_t alcance_mm) {
+  int32_t d = distancia_mm;
+  if (d < 0) d = -1;
+  if (d > 32767) d = 32767;
+  int32_t a = alcance_mm < 0 ? 0 : (alcance_mm > 65535 ? 65535 : alcance_mm);
+  out[0] = BLE_VERSAO;
+  out[1] = static_cast<uint8_t>(nivel);
+  out[2] = (sensorOk ? 0x01 : 0) | (online ? 0x02 : 0);
+  out[3] = 0;
+  const uint16_t du = static_cast<uint16_t>(static_cast<int16_t>(d));
+  out[4] = du & 0xFF;
+  out[5] = du >> 8;
+  out[6] = a & 0xFF;
+  out[7] = (a >> 8) & 0xFF;
+}
+
 }  // namespace guiasense

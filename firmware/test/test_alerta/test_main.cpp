@@ -135,6 +135,20 @@ void test_sensor_que_nao_iniciou_e_falha() {
   TEST_ASSERT_TRUE(s.ok());
 }
 
+// Pacote BLE: os MESMOS vetores estão em ProtocoloBleTest.kt (app).
+void test_pacote_ble() {
+  uint8_t p[BLE_TAMANHO];
+  montarPacoteBle(p, Nivel::Forte, 350, true, false, 1500);
+  const uint8_t a[] = {1, 3, 0x01, 0, 0x5E, 0x01, 0xDC, 0x05};
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(a, p, BLE_TAMANHO);
+  montarPacoteBle(p, Nivel::Nenhuma, SEM_OBSTACULO_MM, true, true, 1000);
+  const uint8_t b[] = {1, 0, 0x03, 0, 0xFF, 0xFF, 0xE8, 0x03};
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(b, p, BLE_TAMANHO);
+  montarPacoteBle(p, Nivel::Nenhuma, SEM_OBSTACULO_MM, false, false, 2000);  // sensor com falha
+  const uint8_t c[] = {1, 0, 0x00, 0, 0xFF, 0xFF, 0xD0, 0x07};
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(c, p, BLE_TAMANHO);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_faixas_com_alcance_1m);
@@ -150,5 +164,6 @@ int main(int, char**) {
   RUN_TEST(test_saude_do_sensor);
   RUN_TEST(test_timeouts_nao_seguidos_nao_derrubam_o_sensor);
   RUN_TEST(test_sensor_que_nao_iniciou_e_falha);
+  RUN_TEST(test_pacote_ble);
   return UNITY_END();
 }

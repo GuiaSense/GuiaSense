@@ -125,6 +125,8 @@ class MonitorService : Service() {
     private var sensorOk: Boolean? = null
 
     private val decisor = DecisorAlerta()
+    /** Caminho direto óculos → celular por Bluetooth: funciona SEM internet. */
+    private var ble: OculosBle? = null
     private var situacaoAnterior: SituacaoOculos? = null
     private var ultimoAvisoSensorEm = Long.MIN_VALUE / 2
 
@@ -164,6 +166,9 @@ class MonitorService : Service() {
         }
         if (!rodando) {
             rodando = true
+            // O Bluetooth e a checagem de conexão começam já: não dependem da internet.
+            ble = OculosBle(this, ::processarBle) { reavaliar(novoDado = false) }.also { it.iniciar() }
+            handler.postDelayed(verificarConexao, VERIFICAR_CONEXAO_MS)
             autenticarEEscutar()
         }
         return START_STICKY
@@ -172,6 +177,8 @@ class MonitorService : Service() {
     override fun onDestroy() {
         rodando = false
         handler.removeCallbacksAndMessages(null)
+        ble?.parar()
+        ble = null
         refEstado?.removeEventListener(listenerEstado)
         refOffset?.removeEventListener(listenerOffset)
         val nm = NotificationManagerCompat.from(this)
@@ -190,7 +197,6 @@ class MonitorService : Service() {
             val db = FirebaseDatabase.getInstance()
             refOffset = db.getReference(".info/serverTimeOffset").also { it.addValueEventListener(listenerOffset) }
             refEstado = db.getReference(AlertaVibracao.PATH_ESTADO).also { it.addValueEventListener(listenerEstado) }
-            handler.postDelayed(verificarConexao, VERIFICAR_CONEXAO_MS)
         }
         if (auth.currentUser != null) escutar()
         else auth.signInAnonymously()
@@ -203,10 +209,22 @@ class MonitorService : Service() {
 
     private fun processarEstado(s: DataSnapshot) {
         val estado = EstadoOculos.de(s)
+        // Com o Bluetooth ligado, o dado do banco chega depois e mais velho: só vale se for mais novo.
+        val ultimo = atualizadoEmMs
+        if (ultimo != null && (estado?.atualizadoEmMs ?: 0L) < ultimo) return
         atualizadoEmMs = estado?.atualizadoEmMs
         distanciaM = estado?.distanciaM
         nivelRecebido = estado?.nivel ?: Nivel.NENHUMA
         sensorOk = estado?.sensorOk
+        reavaliar(novoDado = true)
+    }
+
+    /** Dado vindo direto do óculos por Bluetooth (sem internet): vale como "agora". */
+    private fun processarBle(p: ProtocoloBle.Pacote) {
+        atualizadoEmMs = System.currentTimeMillis() + offsetServidorMs
+        distanciaM = p.distanciaM ?: -1.0
+        nivelRecebido = p.nivel
+        sensorOk = p.sensorOk
         reavaliar(novoDado = true)
     }
 
@@ -247,7 +265,9 @@ class MonitorService : Service() {
             }
 
             SituacaoOculos.ONLINE -> {
-                atualizarNotificacaoServico("Conectado ao óculos")
+                atualizarNotificacaoServico(
+                    if (ble?.conectado == true) "Conectado ao óculos por Bluetooth (funciona sem internet)"
+                    else "Conectado ao óculos pela internet")
                 if (anterior == SituacaoOculos.OFFLINE || anterior == SituacaoOculos.SENSOR_COM_FALHA) {
                     NotificationManagerCompat.from(this).cancel(ID_NOTIF_AVISO) // voltou ao normal
                 }

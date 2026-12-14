@@ -20,6 +20,9 @@ pulso**, com padrões diferentes para obstáculos próximos, médios e distantes
                                     └──────────────┘
 ```
 
+> **Funciona sem internet:** o alerta vai do óculos ao celular por Bluetooth; o Firebase
+> serve para configurar o alcance e acompanhar pelo site quando há conexão.
+
 ## Estrutura
 
 | Pasta / arquivo | O que é |
@@ -77,6 +80,9 @@ Testes: `npm install` (uma vez) e `npm test`.
 2. Publique as regras de [database.rules.json](database.rules.json) em *Realtime Database → Regras*.
 
 ## Documentação
+- [**Manual do usuário**](docs/MANUAL-USUARIO.md) — para quem usa o óculos e quem ajuda a configurar
+- [Implantação e manutenção](docs/IMPLANTACAO.md) — Firebase, firmware, site e app do zero
+- [Histórico de versões](CHANGELOG.md)
 - [Arquitetura e contrato de dados](docs/ARQUITETURA.md)
 - [Hardware, ligações e simulação Wokwi](docs/HARDWARE.md)
 - [Testes](docs/TESTES.md)
