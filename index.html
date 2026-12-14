@@ -3,8 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- Política de Segurança de Conteúdo: só carrega scripts desta origem (e o gapi do
+       Firebase Auth), só fala com o Firebase e não aceita script/estilo inline.
+       frame-ancestors não funciona em <meta>; veja anti-iframe.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
   <title>GuiaSense — Óculos Sensorial</title>
   <meta name="description" content="Painel do GuiaSense: acompanhe o óculos sensorial em tempo real e ajuste o alcance de detecção." />
+  <script src="anti-iframe.js"></script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -35,6 +41,10 @@
       </div>
       <label class="sim-label" id="sim_label" for="sim_distance">Simular distância</label>
       <input id="sim_distance" type="range" min="0" max="250" value="100" aria-describedby="sim_label">
+      <label class="opcao" for="chk_vibrar">
+        <input id="chk_vibrar" type="checkbox" checked>
+        <span>Vibrar este celular quando o alerta mudar</span>
+      </label>
     </section>
 
     <section class="card" aria-labelledby="h_alcance">
@@ -54,14 +64,15 @@
       </div>
 
       <button type="button" id="btn_salvar" class="success">Salvar Configuração</button>
+      <p id="txt_pendente" class="pendente" role="status" aria-live="polite" hidden></p>
       <p id="txt_feedback" class="feedback" role="status" aria-live="polite"></p>
     </section>
 
     <section class="card" aria-labelledby="h_wifi">
       <h2 id="h_wifi">Configurar o Wi‑Fi do óculos</h2>
       <ol class="passos">
-        <li>Ligue o óculos. Se ele não encontrar uma rede conhecida, cria a rede <strong>GuiaSense-Setup</strong>.</li>
-        <li>Conecte o celular nessa rede e abra <strong>http://192.168.4.1</strong>.</li>
+        <li>Ligue o óculos. Se ele não encontrar uma rede conhecida, cria a rede protegida <strong>GuiaSense-Setup</strong>.</li>
+        <li>Conecte o celular nessa rede, com a senha do portal definida na montagem do óculos (<code>PORTAL_SENHA</code>), e abra <strong>http://192.168.4.1</strong>.</li>
         <li>Informe o nome e a senha da rede (2,4 GHz) e toque em <em>Salvar</em>. O óculos reinicia e conecta.</li>
       </ol>
       <p class="muted">A senha fica só na memória do óculos — ela não passa pela internet nem pelo banco de dados.</p>
@@ -73,23 +84,11 @@
     </section>
   </main>
 
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-  <script>
-    // Configuração pública do app Web do Firebase. Ela não é segredo: o que
-    // protege os dados são as regras em database.rules.json.
-    var firebaseConfig = {
-      apiKey: "AIzaSyBDA9Sao0jGoXUKqLYDLxNOUwrviUi5Z14",
-      authDomain: "guiasense.firebaseapp.com",
-      databaseURL: "https://guiasense-default-rtdb.firebaseio.com",
-      projectId: "guiasense",
-      storageBucket: "guiasense.firebasestorage.app",
-      messagingSenderId: "658225888828",
-      appId: "1:658225888828:android:d6908a013a9d94deb24d39"
-    };
-    if (typeof firebase !== 'undefined') firebase.initializeApp(firebaseConfig);
-  </script>
+  <!-- Firebase JS SDK 13.5.0 (API compat): cópia local, sem CDN. Origem e hashes: vendor/firebase/README.md -->
+  <script src="vendor/firebase/firebase-app-compat.js"></script>
+  <script src="vendor/firebase/firebase-auth-compat.js"></script>
+  <script src="vendor/firebase/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
   <script src="alerta.js"></script>
   <script src="script.js"></script>
 </body>

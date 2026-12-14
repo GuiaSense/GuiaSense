@@ -10,3 +10,9 @@
 // pelo portal "GuiaSense-Setup". Deixe "" para sempre usar o portal.
 #define WIFI_SSID_PADRAO  ""
 #define WIFI_SENHA_PADRAO ""
+
+// Senha da rede Wi-Fi "GuiaSense-Setup" (portal de configuração do Wi-Fi, que o
+// óculos cria quando não consegue entrar numa rede). OBRIGATÓRIA: de 8 a 63
+// caracteres (exigência do WPA2). Troque por uma senha só sua e anote-a: ela é
+// pedida no celular ao conectar nessa rede. Sem isso o firmware não compila.
+#define PORTAL_SENHA "TROQUE-ESTA-SENHA"

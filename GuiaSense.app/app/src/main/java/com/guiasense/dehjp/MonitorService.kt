@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -22,12 +24,19 @@ import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import com.guiasense.dehjp.AlertaVibracao.Nivel
+import com.guiasense.dehjp.AlertaVibracao.SituacaoOculos
 
 /**
  * Serviço em primeiro plano que escuta o óculos no Firebase e gera notificações
  * de alerta. Cada nível tem um canal com padrão de vibração próprio; o
  * smartwatch pareado (Galaxy Watch / Wear OS) espelha a notificação e vibra
  * no pulso do usuário — mesmo com o app fechado ou a tela desligada.
+ *
+ * Além dos alertas de obstáculo, o serviço AVISA (com vibração própria) quando:
+ *  - o óculos some (desligou, acabou a bateria ou perdeu a internet);
+ *  - o sensor do óculos para de responder (nesse caso "sem obstáculo" não é confiável).
+ * Um relógio interno confere isso a cada segundo: o Firebase só entrega dado quando
+ * há mudança, então sem esse relógio o serviço nunca perceberia o silêncio.
  */
 class MonitorService : Service() {
 
@@ -36,11 +45,12 @@ class MonitorService : Service() {
         private const val CANAL_SERVICO = "monitoramento"
         private const val ID_NOTIF_SERVICO = 1
         private const val ID_NOTIF_ALERTA = 2
+        private const val ID_NOTIF_AVISO = 3
 
-        /** Enquanto o obstáculo continuar Médio/Forte, re-alerta neste intervalo. */
-        private const val REPETIR_ALERTA_MS = 3_000L
-        /** Nunca alertar mais rápido que isso (o Android também limita). */
-        private const val INTERVALO_MIN_ALERTA_MS = 800L
+        /** De quanto em quanto tempo o serviço confere se o óculos continua falando. */
+        private const val VERIFICAR_CONEXAO_MS = 1_000L
+        /** Com o sensor falhando, repete o aviso neste intervalo até ele voltar. */
+        private const val REPETIR_AVISO_SENSOR_MS = 10_000L
 
         @Volatile var rodando = false
             private set
@@ -50,7 +60,12 @@ class MonitorService : Service() {
 
         fun parar(context: Context) = context.stopService(Intent(context, MonitorService::class.java))
 
-        fun canalDoNivel(n: Nivel) = "alerta_" + n.textoFirebase.lowercase()
+        // Os canais "v2" substituem os antigos ("alerta_forte"...): um canal já criado não
+        // muda de configuração, então para valer o "furar Não perturbe" o ID precisou mudar.
+        fun canalDoNivel(n: Nivel) = "alerta_v2_" + n.textoFirebase.lowercase()
+        private val CANAIS_ANTIGOS = listOf("alerta_leve", "alerta_media", "alerta_forte")
+        private const val CANAL_AVISO_DESCONECTADO = "aviso_desconectado"
+        private const val CANAL_AVISO_SENSOR = "aviso_sensor"
 
         // Padrões distintos para o usuário reconhecer o nível só pela vibração.
         val PADRAO_VIBRACAO = mapOf(
@@ -58,32 +73,68 @@ class MonitorService : Service() {
             Nivel.MEDIA to longArrayOf(0, 250, 120, 250),
             Nivel.FORTE to longArrayOf(0, 500, 100, 500, 100, 500),
         )
+        /** Óculos desconectado: dois toques longos (diferente de qualquer nível de obstáculo). */
+        val PADRAO_DESCONECTADO = longArrayOf(0, 1_200, 300, 1_200)
+        /** Sensor com falha: quatro toques curtos e rápidos. */
+        val PADRAO_FALHA_SENSOR = longArrayOf(0, 300, 150, 300, 150, 300, 150, 300)
 
         /** Cria os canais (idempotente). Chamado também pela Activity. */
         fun criarCanais(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
+            CANAIS_ANTIGOS.forEach { nm.deleteNotificationChannel(it) }
             nm.createNotificationChannel(
                 NotificationChannel(CANAL_SERVICO, "Monitoramento ativo", NotificationManager.IMPORTANCE_LOW)
                     .apply { description = "Aviso fixo enquanto o GuiaSense escuta o óculos" }
             )
             for ((nivel, padrao) in PADRAO_VIBRACAO) {
                 nm.createNotificationChannel(
-                    NotificationChannel(canalDoNivel(nivel), "Obstáculo — ${nivel.rotulo}", NotificationManager.IMPORTANCE_HIGH)
-                        .apply {
-                            description = "Alerta de obstáculo com vibração ${nivel.textoFirebase}"
-                            enableVibration(true)
-                            vibrationPattern = padrao
-                        }
+                    canalDeAlerta(canalDoNivel(nivel), "Obstáculo — ${nivel.rotulo}",
+                        "Alerta de obstáculo com vibração ${nivel.textoFirebase}", padrao)
                 )
             }
+            nm.createNotificationChannel(
+                canalDeAlerta(CANAL_AVISO_DESCONECTADO, "Óculos desconectado",
+                    "Avisa quando o óculos para de enviar dados (desligado, sem bateria ou sem internet)",
+                    PADRAO_DESCONECTADO)
+            )
+            nm.createNotificationChannel(
+                canalDeAlerta(CANAL_AVISO_SENSOR, "Falha no sensor do óculos",
+                    "Avisa quando o sensor de distância do óculos para de responder", PADRAO_FALHA_SENSOR)
+            )
         }
+
+        private fun canalDeAlerta(id: String, nome: String, descricao: String, padrao: LongArray) =
+            NotificationChannel(id, nome, NotificationManager.IMPORTANCE_HIGH).apply {
+                description = descricao
+                enableVibration(true)
+                vibrationPattern = padrao
+                // Só vale se o usuário liberar o acesso a "Não perturbe" (botão "Garantir alertas
+                // com a tela apagada" na tela inicial); sem a permissão o Android ignora o pedido.
+                setBypassDnd(true)
+            }
     }
 
     private var refEstado: DatabaseReference? = null
     private var refOffset: DatabaseReference? = null
     private var offsetServidorMs = 0L
-    private var ultimoNivel = Nivel.NENHUMA
-    private var ultimoAlertaEm = 0L
+
+    // Último dado recebido do óculos
+    private var atualizadoEmMs: Long? = null
+    private var distanciaM: Double? = null
+    private var nivelRecebido = Nivel.NENHUMA
+    private var sensorOk: Boolean? = null
+
+    private val decisor = DecisorAlerta()
+    private var situacaoAnterior: SituacaoOculos? = null
+    private var ultimoAvisoSensorEm = Long.MIN_VALUE / 2
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val verificarConexao = object : Runnable {
+        override fun run() {
+            reavaliar(novoDado = false)
+            handler.postDelayed(this, VERIFICAR_CONEXAO_MS)
+        }
+    }
 
     private val listenerOffset = object : ValueEventListener {
         override fun onDataChange(s: DataSnapshot) { offsetServidorMs = s.getValue(Long::class.java) ?: 0L }
@@ -120,9 +171,12 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         rodando = false
+        handler.removeCallbacksAndMessages(null)
         refEstado?.removeEventListener(listenerEstado)
         refOffset?.removeEventListener(listenerOffset)
-        NotificationManagerCompat.from(this).cancel(ID_NOTIF_ALERTA)
+        val nm = NotificationManagerCompat.from(this)
+        nm.cancel(ID_NOTIF_ALERTA)
+        nm.cancel(ID_NOTIF_AVISO)
         super.onDestroy()
     }
 
@@ -136,6 +190,7 @@ class MonitorService : Service() {
             val db = FirebaseDatabase.getInstance()
             refOffset = db.getReference(".info/serverTimeOffset").also { it.addValueEventListener(listenerOffset) }
             refEstado = db.getReference(AlertaVibracao.PATH_ESTADO).also { it.addValueEventListener(listenerEstado) }
+            handler.postDelayed(verificarConexao, VERIFICAR_CONEXAO_MS)
         }
         if (auth.currentUser != null) escutar()
         else auth.signInAnonymously()
@@ -147,37 +202,76 @@ class MonitorService : Service() {
     }
 
     private fun processarEstado(s: DataSnapshot) {
-        val atualizadoEm = s.child("ultima_atualizacao").getValue(Long::class.java)
+        val estado = EstadoOculos.de(s)
+        atualizadoEmMs = estado?.atualizadoEmMs
+        distanciaM = estado?.distanciaM
+        nivelRecebido = estado?.nivel ?: Nivel.NENHUMA
+        sensorOk = estado?.sensorOk
+        reavaliar(novoDado = true)
+    }
+
+    /**
+     * Confere a situação do óculos e age. Roda a cada dado novo E a cada segundo: sem o
+     * segundo caso, um óculos que simplesmente parou de falar nunca seria notado.
+     */
+    private fun reavaliar(novoDado: Boolean) {
         val agoraServidor = System.currentTimeMillis() + offsetServidorMs
-        if (!AlertaVibracao.estaOnline(atualizadoEm, agoraServidor)) {
-            // Dado antigo (óculos desligado): nunca alertar com informação velha.
-            atualizarNotificacaoServico("Óculos offline — aguardando sinal")
-            mudarNivel(Nivel.NENHUMA, null)
-            return
+        val situacao = AlertaVibracao.situacao(atualizadoEmMs, sensorOk, agoraServidor)
+        val anterior = situacaoAnterior
+        situacaoAnterior = situacao
+
+        when (situacao) {
+            SituacaoOculos.AGUARDANDO -> atualizarNotificacaoServico("Aguardando dados do óculos…")
+
+            SituacaoOculos.OFFLINE -> {
+                // Dado antigo (óculos desligado): nunca alertar com informação velha.
+                atualizarNotificacaoServico("Óculos offline — aguardando sinal")
+                esquecerAlertaDeObstaculo()
+                if (AlertaVibracao.deveAvisarPerdaDeSinal(anterior, situacao)) {
+                    avisar(CANAL_AVISO_DESCONECTADO, PADRAO_DESCONECTADO,
+                        "Óculos desconectado",
+                        "O óculos parou de enviar dados. Sem ele você NÃO está sendo avisado de obstáculos.")
+                }
+            }
+
+            SituacaoOculos.SENSOR_COM_FALHA -> {
+                atualizarNotificacaoServico("⚠️ Sensor do óculos com falha")
+                esquecerAlertaDeObstaculo()
+                val agora = SystemClock.elapsedRealtime()
+                if (agora - ultimoAvisoSensorEm >= REPETIR_AVISO_SENSOR_MS) {
+                    ultimoAvisoSensorEm = agora
+                    avisar(CANAL_AVISO_SENSOR, PADRAO_FALHA_SENSOR,
+                        "Falha no sensor do óculos",
+                        "O sensor de distância não responde. \"Sem obstáculo\" NÃO é confiável: tenha cuidado.")
+                }
+            }
+
+            SituacaoOculos.ONLINE -> {
+                atualizarNotificacaoServico("Conectado ao óculos")
+                if (anterior == SituacaoOculos.OFFLINE || anterior == SituacaoOculos.SENSOR_COM_FALHA) {
+                    NotificationManagerCompat.from(this).cancel(ID_NOTIF_AVISO) // voltou ao normal
+                }
+                // Alerta de obstáculo só com dado novo (o repetir a cada 3 s usa a leitura mais recente).
+                if (novoDado) mudarNivel(nivelRecebido, distanciaM)
+            }
         }
-        val distancia = s.child("ultima_distancia").getValue(Double::class.java)
-        val nivel = Nivel.doFirebase(s.child("vibracao_atual").getValue(String::class.java))
-        atualizarNotificacaoServico("Conectado ao óculos")
-        mudarNivel(nivel, distancia)
+    }
+
+    /** Some com o alerta de obstáculo e zera o decisor: o próximo alerta sai sem esperar. */
+    private fun esquecerAlertaDeObstaculo() {
+        if (decisor.ultimoNivel != Nivel.NENHUMA) {
+            NotificationManagerCompat.from(this).cancel(ID_NOTIF_ALERTA)
+        }
+        decisor.reiniciar()
     }
 
     private fun mudarNivel(nivel: Nivel, distancia: Double?) {
-        val agora = SystemClock.elapsedRealtime()
-        val nm = NotificationManagerCompat.from(this)
-
         if (nivel == Nivel.NENHUMA) {
-            if (ultimoNivel != Nivel.NENHUMA) nm.cancel(ID_NOTIF_ALERTA)
-            ultimoNivel = nivel
+            esquecerAlertaDeObstaculo()
             return
         }
-
-        val mudou = nivel != ultimoNivel
-        val repetir = nivel >= Nivel.MEDIA && agora - ultimoAlertaEm >= REPETIR_ALERTA_MS
-        if ((mudou || repetir) && agora - ultimoAlertaEm >= INTERVALO_MIN_ALERTA_MS) {
-            alertar(nivel, distancia)
-            ultimoAlertaEm = agora
-        }
-        ultimoNivel = nivel
+        // A regra de QUANDO vibrar fica em DecisorAlerta (testada em DecisorAlertaTest).
+        if (decisor.deveAlertar(nivel, SystemClock.elapsedRealtime())) alertar(nivel, distancia)
     }
 
     private fun alertar(nivel: Nivel, distancia: Double?) {
@@ -196,6 +290,27 @@ class MonitorService : Service() {
             .build()
         try {
             NotificationManagerCompat.from(this).notify(ID_NOTIF_ALERTA, notif)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Sem permissão de notificação", e)
+        }
+    }
+
+    /** Aviso de sistema (óculos desconectado / sensor com falha), com vibração própria. */
+    private fun avisar(canal: String, padrao: LongArray, titulo: String, texto: String) {
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        val notif = NotificationCompat.Builder(this, canal)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(titulo)
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVibrate(padrao)
+            .setOnlyAlertOnce(false)
+            .setContentIntent(abrirApp())
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(ID_NOTIF_AVISO, notif)
         } catch (e: SecurityException) {
             Log.w(TAG, "Sem permissão de notificação", e)
         }

@@ -53,6 +53,7 @@ class MainActivityUiTest {
     fun abrirTela() {
         AppConfig.firebaseHabilitado = false
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        pausa()
     }
 
     @After
@@ -77,6 +78,7 @@ class MainActivityUiTest {
     @Test
     fun modoMedio_atualizaAlcanceFaixasEFeedback() {
         onView(withId(R.id.rb_medio)).perform(scrollTo(), click())
+        pausa()
         onView(withId(R.id.txt_alcance_atual)).check(matches(withText("1,50 m")))
         onView(withId(R.id.txt_info_vibracao))
             .check(matches(withText(containsString("menos de 0,60 m → Vibração Forte"))))
@@ -88,7 +90,9 @@ class MainActivityUiTest {
     fun voltarParaPerto_mantemOModoMarcado() {
         // Falha #16: escolher um modo mexia no SeekBar, que desmarcava o modo.
         onView(withId(R.id.rb_medio)).perform(scrollTo(), click())
+        pausa()
         onView(withId(R.id.rb_perto)).perform(scrollTo(), click())
+        pausa()
         onView(withId(R.id.rb_perto)).check(matches(isChecked()))
         onView(withId(R.id.rb_medio)).check(matches(isNotChecked()))
         onView(withId(R.id.txt_alcance_atual)).check(matches(withText("1,00 m")))
@@ -97,6 +101,7 @@ class MainActivityUiTest {
     @Test
     fun seekBarNoFim_vaiA2mEDesmarcaOsModos() {
         onView(withId(R.id.seekbar_alcance)).perform(scrollTo(), tocarEm(1.0f))
+        pausa()
         onView(withId(R.id.txt_alcance_atual)).check(matches(withText("2,00 m")))
         onView(withId(R.id.rb_perto)).check(matches(isNotChecked()))
         onView(withId(R.id.rb_medio)).check(matches(isNotChecked()))
@@ -108,6 +113,7 @@ class MainActivityUiTest {
     fun seekBarNoInicio_naoDesceAbaixoDe50cm() {
         // Falha #17: o SeekBar começava em 0 (alcance 0 m).
         onView(withId(R.id.seekbar_alcance)).perform(scrollTo(), tocarEm(0.0f))
+        pausa()
         onView(withId(R.id.txt_alcance_atual)).check(matches(withText("0,50 m")))
     }
 
@@ -116,6 +122,7 @@ class MainActivityUiTest {
         onView(withId(R.id.seekbar_alcance))
             .check(matches(withContentDescription("Alcance máximo de detecção")))
         onView(withId(R.id.rb_medio)).perform(scrollTo(), click())
+        pausa()
         scenario.onActivity {
             val sb = it.findViewById<SeekBar>(R.id.seekbar_alcance)
             assertEquals("1,50 metros", ViewCompat.getStateDescription(sb).toString())
@@ -127,6 +134,7 @@ class MainActivityUiTest {
     @Test
     fun oculosOnline_mostraDistanciaENivel() {
         scenario.onActivity { it.aplicarEstado(EstadoOculos(0.35, Nivel.FORTE, System.currentTimeMillis())) }
+        pausa()
         onView(withId(R.id.txt_status_conexao)).check(matches(withText(containsString("ao vivo"))))
         onView(withId(R.id.txt_distancia)).check(matches(withText("0,35 m")))
         onView(withId(R.id.txt_intensidade)).check(matches(withText("Forte 🔴")))
@@ -135,6 +143,7 @@ class MainActivityUiTest {
     @Test
     fun semObstaculo_mostraLivre() {
         scenario.onActivity { it.aplicarEstado(EstadoOculos(-1.0, Nivel.NENHUMA, System.currentTimeMillis())) }
+        pausa()
         onView(withId(R.id.txt_distancia)).check(matches(withText("Livre (sem obstáculo)")))
         onView(withId(R.id.txt_intensidade)).check(matches(withText("Nenhuma ⚪")))
     }
@@ -144,8 +153,35 @@ class MainActivityUiTest {
         // Falha #5: "Conectado" ficava para sempre. 60 s sem sinal => offline.
         val haUmMinuto = System.currentTimeMillis() - 60_000
         scenario.onActivity { it.aplicarEstado(EstadoOculos(0.20, Nivel.FORTE, haUmMinuto)) }
+        pausa()
         onView(withId(R.id.txt_status_conexao)).check(matches(withText(containsString("offline"))))
         onView(withId(R.id.txt_intensidade)).check(matches(withText(not("Forte 🔴"))))
+        // Falha dos testadores: a distância e a intensidade antigas ficavam na tela.
+        onView(withId(R.id.txt_distancia)).check(matches(withText("---")))
+        onView(withId(R.id.txt_intensidade)).check(matches(withText("---")))
+    }
+
+    @Test
+    fun oculosVoltaAoVivo_depoisDeOffline_mostraALeituraNova() {
+        val haUmMinuto = System.currentTimeMillis() - 60_000
+        scenario.onActivity { it.aplicarEstado(EstadoOculos(0.20, Nivel.FORTE, haUmMinuto)) }
+        pausa()
+        scenario.onActivity { it.aplicarEstado(EstadoOculos(0.90, Nivel.LEVE, System.currentTimeMillis())) }
+        pausa()
+        onView(withId(R.id.txt_status_conexao)).check(matches(withText(containsString("ao vivo"))))
+        onView(withId(R.id.txt_distancia)).check(matches(withText("0,90 m")))
+        onView(withId(R.id.txt_intensidade)).check(matches(withText("Leve 🟡")))
+    }
+
+    @Test
+    fun sensorComFalha_naoMostraCaminhoLivre() {
+        // Falha dos testadores: sensor travado aparecia como "sem obstáculo".
+        scenario.onActivity {
+            it.aplicarEstado(EstadoOculos(-1.0, Nivel.NENHUMA, System.currentTimeMillis(), sensorOk = false))
+        }
+        onView(withId(R.id.txt_status_conexao)).check(matches(withText(containsString("sensor está com falha"))))
+        onView(withId(R.id.txt_distancia)).check(matches(withText("Sensor com falha")))
+        onView(withId(R.id.txt_intensidade)).check(matches(withText(containsString("Falha no sensor"))))
     }
 
     // ------------------------------------------------------ Monitoramento
@@ -156,12 +192,14 @@ class MainActivityUiTest {
         onView(withId(R.id.btn_conectar)).check(matches(withText("Iniciar alertas no relógio")))
 
         onView(withId(R.id.btn_conectar)).perform(click())
+        pausa()
         esperarAte { MonitorService.rodando }
         SystemClock.sleep(500)  // a tela atualiza o texto 300 ms depois
         onView(withId(R.id.btn_conectar)).check(matches(withText("Parar alertas no relógio")))
         assertTrue(MonitorService.rodando)
 
         onView(withId(R.id.btn_conectar)).perform(click())
+        pausa()
         esperarAte { !MonitorService.rodando }
         SystemClock.sleep(500)
         onView(withId(R.id.btn_conectar)).check(matches(withText("Iniciar alertas no relógio")))
@@ -197,5 +235,11 @@ class MainActivityUiTest {
             }
             GeneralClickAction(Tap.SINGLE, coords, Press.FINGER, 0, 0).perform(uiController, view)
         }
+    }
+
+    /** Pausa para acompanhar a execução: adb shell am instrument -e pausaMs 1500 … (padrão: sem pausa). */
+    private fun pausa() {
+        val ms = InstrumentationRegistry.getArguments().getString("pausaMs")?.toLongOrNull() ?: 0L
+        if (ms > 0) SystemClock.sleep(ms)
     }
 }

@@ -1,4 +1,7 @@
-name: CI/CD - GuiaSense
+name: CI - GuiaSense
+
+# Roda os testes dos TRÊS códigos que repetem as mesmas regras de alerta
+# (site, firmware e app Android). Se um deles divergir, o CI avisa.
 
 on:
   push:
@@ -6,47 +9,84 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check-package-json:
-    runs-on: ubuntu-latest
-    outputs:
-      has_package_json: ${{ steps.check.outputs.has_package_json }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      - id: check
-        name: Check if package.json exists
-        run: |
-          if [ -f package.json ]; then
-            echo "has_package_json=true" >> $GITHUB_OUTPUT
-          else
-            echo "has_package_json=false" >> $GITHUB_OUTPUT
-          fi
-
-  test-node:
-    needs: check-package-json
-    if: needs.check-package-json.outputs.has_package_json == 'true'
+  testes-web:
+    name: Site (alerta.js, painel, regras do banco, Firebase local)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Run npm test
-        run: npm test
-      - name: Run npm run test:extreme
-        run: npm run test:extreme
-      - name: Run npm run test:cpp
-        run: npm run test:cpp
-      - name: Run npm run scan:sast
-        run: npm run scan:sast
+      - run: npm ci
+      # "npm test" = node --test tests/*.test.js
+      # (o antigo "node --test tests/" falha no Node 22: trata a pasta como módulo)
+      - run: npm test
 
-# Nota: O repositorio GuiaSense/GuiaSense nao contem package.json nem projeto Node.js.
-# Os jobs acima sao executados apenas se package.json existir. Caso contrario,
-# sao pulados (skipped) para nao quebrar o CI. Nao eh necessario criar package.json
-# pois este nao e um projeto JavaScript/TypeScript.
+  testes-firmware:
+    name: Firmware (regras de alerta no PC)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - name: Testes unitários (Unity, ambiente native)
+        working-directory: firmware
+        run: pio test -e native
+
+  testes-android:
+    name: App Android (testes unitários)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GuiaSense.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      # google-services.json NÃO vai para o GitHub (está no .gitignore, como deve).
+      # O plugin exige o arquivo para compilar, então o CI usa um de mentira:
+      # os testes unitários só exercitam a lógica pura e não falam com o Firebase.
+      - name: Criar google-services.json de teste (só se não existir)
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "guiasense-ci",
+              "firebase_url": "https://guiasense-ci-default-rtdb.firebaseio.com",
+              "storage_bucket": "guiasense-ci.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "com.guiasense.dehjp" }
+                },
+                "api_key": [ { "current_key": "CI-NAO-E-UMA-CHAVE-REAL" } ],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+          fi
+      - run: chmod +x gradlew
+      - name: Testes unitários
+        run: ./gradlew --no-daemon testDebugUnitTest
+      # Os testes instrumentados (src/androidTest, ex.: MainActivityUiTest) precisam de
+      # um emulador/celular: rode no Android Studio (Run > connectedAndroidTest).

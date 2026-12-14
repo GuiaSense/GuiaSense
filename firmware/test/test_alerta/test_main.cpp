@@ -1,4 +1,5 @@
 // Testes da lógica de alerta (rodam no PC): pio test -e native
+#include <math.h>
 #include <unity.h>
 #include "alerta.h"
 
@@ -54,6 +55,86 @@ void test_nomes_do_contrato_com_app() {
   TEST_ASSERT_EQUAL_STRING("Nenhuma", nomeNivel(Nivel::Nenhuma));
 }
 
+// Regressão do ID 91: em float, alcance 1,50 m e distância 0,60 m (exatamente 40%)
+// caía de um lado ou do outro conforme a conta. Em mm inteiros é sempre Média.
+void test_divisas_exatas_em_mm() {
+  // Alcance 1500 mm: Forte < 600 | Média < 1050 | Leve < 1500
+  TEST_ASSERT_EQUAL(Nivel::Forte, classificarMm(599, 1500));
+  TEST_ASSERT_EQUAL(Nivel::Media, classificarMm(600, 1500));
+  TEST_ASSERT_EQUAL(Nivel::Media, classificarMm(1049, 1500));
+  TEST_ASSERT_EQUAL(Nivel::Leve, classificarMm(1050, 1500));
+  TEST_ASSERT_EQUAL(Nivel::Leve, classificarMm(1499, 1500));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificarMm(1500, 1500));
+  // Mesma divisa pela versão em metros (a conversão arredonda para mm).
+  TEST_ASSERT_EQUAL(Nivel::Media, classificar(0.60f, 1.50f));
+  TEST_ASSERT_EQUAL(Nivel::Leve, classificar(1.05f, 1.50f));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificar(1.50f, 1.50f));
+  // Alcances nos extremos permitidos
+  TEST_ASSERT_EQUAL(Nivel::Media, classificarMm(200, 500));   // 40% de 500
+  TEST_ASSERT_EQUAL(Nivel::Forte, classificarMm(199, 500));
+  TEST_ASSERT_EQUAL(Nivel::Leve, classificarMm(1400, 2000));  // 70% de 2000
+  TEST_ASSERT_EQUAL(Nivel::Media, classificarMm(1399, 2000));
+}
+
+void test_classificar_mm_entradas_invalidas() {
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificarMm(SEM_OBSTACULO_MM, 1000));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificarMm(100, 0));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificarMm(100, -5));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificar(NAN, 1.0f));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificar(0.5f, NAN));
+  TEST_ASSERT_EQUAL(Nivel::Nenhuma, classificar(INFINITY, 1.0f));
+}
+
+void test_alcance_do_banco_em_mm() {
+  TEST_ASSERT_EQUAL_INT32(1000, alcanceParaMm(1.0f));
+  TEST_ASSERT_EQUAL_INT32(1500, alcanceParaMm(1.5f));
+  TEST_ASSERT_EQUAL_INT32(ALCANCE_MIN_MM, alcanceParaMm(0.1f));
+  TEST_ASSERT_EQUAL_INT32(ALCANCE_MAX_MM, alcanceParaMm(9.0f));
+  TEST_ASSERT_EQUAL_INT32(ALCANCE_PADRAO_MM, alcanceParaMm(NAN));
+  TEST_ASSERT_EQUAL_INT32(ALCANCE_PADRAO_MM, alcanceParaMm(INFINITY));
+  TEST_ASSERT_EQUAL_INT32(ALCANCE_PADRAO_MM, alcanceParaMm(-1.0f));
+}
+
+void test_leitura_em_mm() {
+  TEST_ASSERT_EQUAL_INT32(500, leituraParaMm(500, false));
+  TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, leituraParaMm(500, true));
+  TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, leituraParaMm(8190, false));
+  TEST_ASSERT_EQUAL_INT32(2200, leituraParaMm(2200, false));
+  TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, leituraParaMm(2201, false));
+}
+
+// Regressão: sensor desconectado virava "sem obstáculo" (caminho livre) para sempre.
+void test_saude_do_sensor() {
+  SaudeSensor s;
+  TEST_ASSERT_TRUE(s.ok());
+  TEST_ASSERT_FALSE(s.registrar(true));   // 1º timeout: ainda ok
+  TEST_ASSERT_FALSE(s.registrar(true));   // 2º
+  TEST_ASSERT_TRUE(s.ok());
+  TEST_ASSERT_TRUE(s.registrar(true));    // 3º seguido: passa a falha (mudou)
+  TEST_ASSERT_FALSE(s.ok());
+  TEST_ASSERT_FALSE(s.registrar(true));   // continua falho (não "mudou" de novo)
+  TEST_ASSERT_TRUE(s.registrar(false));   // uma leitura boa recupera (mudou)
+  TEST_ASSERT_TRUE(s.ok());
+}
+
+void test_timeouts_nao_seguidos_nao_derrubam_o_sensor() {
+  SaudeSensor s;
+  for (int i = 0; i < 50; i++) {
+    s.registrar(true);
+    s.registrar(true);
+    s.registrar(false);  // uma boa no meio zera a contagem
+  }
+  TEST_ASSERT_TRUE(s.ok());
+}
+
+void test_sensor_que_nao_iniciou_e_falha() {
+  SaudeSensor s;
+  s.marcarFalha();
+  TEST_ASSERT_FALSE(s.ok());
+  s.registrar(false);
+  TEST_ASSERT_TRUE(s.ok());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_faixas_com_alcance_1m);
@@ -62,5 +143,12 @@ int main(int, char**) {
   RUN_TEST(test_leitura_do_sensor);
   RUN_TEST(test_limitar_alcance);
   RUN_TEST(test_nomes_do_contrato_com_app);
+  RUN_TEST(test_divisas_exatas_em_mm);
+  RUN_TEST(test_classificar_mm_entradas_invalidas);
+  RUN_TEST(test_alcance_do_banco_em_mm);
+  RUN_TEST(test_leitura_em_mm);
+  RUN_TEST(test_saude_do_sensor);
+  RUN_TEST(test_timeouts_nao_seguidos_nao_derrubam_o_sensor);
+  RUN_TEST(test_sensor_que_nao_iniciou_e_falha);
   return UNITY_END();
 }

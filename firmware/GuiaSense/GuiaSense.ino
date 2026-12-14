@@ -5,8 +5,11 @@
 //   1. Mede a distância à frente do usuário (~30 leituras/s).
 //   2. Classifica em Nenhuma / Leve / Media / Forte (regras em alerta.h).
 //   3. Publica o estado no Firebase Realtime Database:
-//        - imediatamente quando o nível muda (para o alerta chegar rápido);
+//        - imediatamente quando o nível (ou a saúde do sensor) muda, para o
+//          alerta chegar rápido;
 //        - a cada 1 s como "batimento" (heartbeat), para o app saber que está online.
+//      Se o sensor para de responder, publica sensor_ok = false: o app avisa
+//      "sensor com falha" em vez de mostrar "caminho livre".
 //   4. Lê o alcance máximo configurado pelo app/web a cada 2 s.
 //   O app Android escuta esse estado e gera a notificação que vibra o relógio.
 //
@@ -28,6 +31,14 @@
 #else
 #error "Crie GuiaSense/secrets.h copiando secrets.example.h e preenchendo suas credenciais."
 #endif
+
+// A rede "GuiaSense-Setup" (portal de configuração do Wi-Fi) é protegida por senha:
+// sem isso, qualquer pessoa por perto poderia se conectar e trocar a rede do óculos.
+#ifndef PORTAL_SENHA
+#error "Defina PORTAL_SENHA (8 a 63 caracteres) em secrets.h. Veja secrets.example.h."
+#endif
+static_assert(sizeof(PORTAL_SENHA) - 1 >= 8 && sizeof(PORTAL_SENHA) - 1 <= 63,
+              "PORTAL_SENHA precisa ter de 8 a 63 caracteres (exigência do WPA2).");
 
 using namespace guiasense;
 
@@ -51,6 +62,7 @@ static const unsigned long PORTAL_TIMEOUT_MS      = 180000;  // 3 min sem config
 static const unsigned long INTERVALO_HEARTBEAT_MS = 1000;
 static const unsigned long INTERVALO_MIN_ENVIO_MS = 150;     // limita rajadas quando o nível oscila
 static const unsigned long INTERVALO_CONFIG_MS    = 2000;
+static const unsigned long INTERVALO_RETENTAR_SENSOR_MS = 5000;  // tenta religar o sensor com falha
 
 // ---------------------------------------------------------------- Objetos
 FirebaseData fbdo;
@@ -65,52 +77,93 @@ bool modoPortal = false;
 bool temCredenciaisSalvas = false;
 unsigned long inicioPortal = 0;
 
-float alcanceMaximo_m = ALCANCE_PADRAO_M;
+int32_t alcanceMaximo_mm = ALCANCE_PADRAO_MM;  // fonte da verdade (mm inteiros)
 Nivel ultimoNivelEnviado = Nivel::Nenhuma;
+bool ultimoSensorOkEnviado = true;
 bool jaEnviouAlgo = false;
+SaudeSensor saudeSensor;
+bool sensorIniciado = false;
+unsigned long ultimaTentativaSensor = 0;
 unsigned long ultimoEnvio = 0;
 unsigned long ultimaLeituraConfig = 0;
 unsigned long ultimoLog = 0;
 
 // =================================================================== Sensor
-void iniciarSensor() {
+// Uma tentativa de iniciar o VL53L0X. Devolve true se o sensor respondeu.
+bool tentarIniciarSensor() {
 #ifdef SENSOR_SIMULADO
   pinMode(PINO_POT_SIMULADO, INPUT);
-  Serial.println("[Sensor] Modo SIMULADO (potenciometro no GPIO0).");
+  return true;
 #else
   Wire.begin(I2C_SDA, I2C_SCL);
   sensor.setTimeout(500);
-
-  // Tenta algumas vezes antes de desistir (mau contato, sensor ligando).
-  for (int tentativa = 1; tentativa <= 5; tentativa++) {
-    if (sensor.init()) {
-      // Modo "longo alcance" (exemplo oficial da Pololu): necessário para
-      // alcances perto de 2 m. No modo padrão o VL53L0X vai só até ~1,2 m.
-      sensor.setSignalRateLimit(0.1);
-      sensor.setVcselPulsePeriod(VL53L0X::VcselPeriodPreRange, 18);
-      sensor.setVcselPulsePeriod(VL53L0X::VcselPeriodFinalRange, 14);
-      sensor.startContinuous();
-      Serial.println("[Sensor] VL53L0X iniciado (modo longo alcance).");
-      return;
-    }
-    Serial.printf("[Sensor] Falha ao iniciar VL53L0X (tentativa %d/5)\n", tentativa);
-    delay(500);
-  }
-  // Sem sensor o óculos não tem utilidade: reinicia em vez de travar para sempre.
-  Serial.println("[Sensor] ERRO: VL53L0X nao respondeu. Verifique SDA=8, SCL=9, 3V3, GND. Reiniciando...");
-  delay(2000);
-  ESP.restart();
+  if (!sensor.init()) return false;
+  // Modo "longo alcance" (exemplo oficial da Pololu): necessário para
+  // alcances perto de 2 m. No modo padrão o VL53L0X vai só até ~1,2 m.
+  sensor.setSignalRateLimit(0.1);
+  sensor.setVcselPulsePeriod(VL53L0X::VcselPeriodPreRange, 18);
+  sensor.setVcselPulsePeriod(VL53L0X::VcselPeriodFinalRange, 14);
+  sensor.startContinuous();
+  return true;
 #endif
 }
 
-float lerDistancia_m() {
+void iniciarSensor() {
+#ifdef SENSOR_SIMULADO
+  Serial.println("[Sensor] Modo SIMULADO (potenciometro no GPIO0).");
+#endif
+  // Tenta algumas vezes antes de desistir (mau contato, sensor ligando).
+  for (int tentativa = 1; tentativa <= 3; tentativa++) {
+    if (tentarIniciarSensor()) {
+      sensorIniciado = true;
+      saudeSensor = SaudeSensor();
+      Serial.println("[Sensor] Pronto.");
+      return;
+    }
+    Serial.printf("[Sensor] Falha ao iniciar VL53L0X (tentativa %d/3)\n", tentativa);
+    delay(300);
+  }
+  // Antes o óculos reiniciava para sempre aqui, e o app só via "offline" sem
+  // saber o motivo. Agora segue ligado, avisa "sensor com falha" (sensor_ok =
+  // false) e tenta religar o sensor a cada poucos segundos.
+  Serial.println("[Sensor] ERRO: VL53L0X nao respondeu. Verifique SDA=8, SCL=9, 3V3, GND.");
+  sensorIniciado = false;
+  saudeSensor.marcarFalha();
+  ultimaTentativaSensor = millis();
+}
+
+// Lê a distância em mm (SEM_OBSTACULO_MM = sem alvo ou leitura inválida) e
+// atualiza a saúde do sensor. Um timeout NÃO significa "caminho livre".
+int32_t lerDistancia_mm() {
+  if (!sensorIniciado) {
+    // Sensor com falha: tenta religar de tempos em tempos.
+    if (millis() - ultimaTentativaSensor >= INTERVALO_RETENTAR_SENSOR_MS) {
+      ultimaTentativaSensor = millis();
+      if (tentarIniciarSensor()) {
+        sensorIniciado = true;
+        Serial.println("[Sensor] Religado.");
+      } else {
+        Serial.println("[Sensor] Ainda sem resposta.");
+      }
+    }
+    if (!sensorIniciado) {
+      delay(100);  // não gira a 100% da CPU esperando o sensor
+      return SEM_OBSTACULO_MM;
+    }
+  }
 #ifdef SENSOR_SIMULADO
   uint16_t mm = map(analogRead(PINO_POT_SIMULADO), 0, 4095, 0, 2500);
-  return leituraParaMetros(mm, false);
+  bool timeout = false;
 #else
   uint16_t mm = sensor.readRangeContinuousMillimeters();
-  return leituraParaMetros(mm, sensor.timeoutOccurred());
+  bool timeout = sensor.timeoutOccurred();
 #endif
+  if (saudeSensor.registrar(timeout) && !saudeSensor.ok()) {
+    Serial.println("[Sensor] ERRO: varios timeouts seguidos. Marcando sensor com falha.");
+  }
+  // Só desiste do sensor (e passa a tentar religar) quando ele já foi dado como falho.
+  if (!saudeSensor.ok()) sensorIniciado = false;
+  return leituraParaMm(mm, timeout);
 }
 
 // =================================================================== Wi-Fi
@@ -132,8 +185,8 @@ void iniciarPortal() {
   modoPortal = true;
   inicioPortal = millis();
   WiFi.mode(WIFI_AP);
-  WiFi.softAP("GuiaSense-Setup");
-  Serial.printf("[Portal] Conecte-se a rede \"GuiaSense-Setup\" e abra http://%s\n",
+  WiFi.softAP("GuiaSense-Setup", PORTAL_SENHA);  // WPA2: a senha é a PORTAL_SENHA do secrets.h
+  Serial.printf("[Portal] Conecte-se a rede \"GuiaSense-Setup\" (senha PORTAL_SENHA do secrets.h) e abra http://%s\n",
                 WiFi.softAPIP().toString().c_str());
 
   server.on("/", HTTP_GET, []() {
@@ -190,17 +243,19 @@ void iniciarFirebase() {
   Firebase.reconnectWiFi(true);
 }
 
-void enviarEstado(float distancia_m, Nivel nivel) {
+void enviarEstado(int32_t distancia_mm, Nivel nivel, bool sensorOk) {
   FirebaseJson json;
-  json.set("ultima_distancia", distancia_m);  // -1 = sem obstáculo
+  json.set("ultima_distancia", distancia_mm < 0 ? SEM_OBSTACULO : distancia_mm / 1000.0f);  // -1 = sem obstáculo
   json.set("vibracao_atual", nomeNivel(nivel));
-  json.set("alcance_maximo", alcanceMaximo_m);
+  json.set("alcance_maximo", alcanceMaximo_mm / 1000.0f);
   json.set("conectado", true);
+  json.set("sensor_ok", sensorOk);  // false = sensor sem resposta: NÃO é "caminho livre"
   json.set("ultima_atualizacao/.sv", "timestamp");  // hora do servidor (ms)
 
   // Uma única requisição atualiza todos os campos de uma vez (atômico).
   if (Firebase.RTDB.updateNodeSilent(&fbdo, PATH_ESTADO, &json)) {
     ultimoNivelEnviado = nivel;
+    ultimoSensorOkEnviado = sensorOk;
     jaEnviouAlgo = true;
   } else {
     Serial.printf("[Firebase] Falha ao enviar estado: %s\n", fbdo.errorReason().c_str());
@@ -213,10 +268,10 @@ void lerAlcanceConfigurado() {
   // getFloat aceita int, float e double. Importante: o RTDB grava 1.0 como "1"
   // (inteiro); a versão anterior só aceitava double e ignorava 1,00 m e 2,00 m.
   if (Firebase.RTDB.getFloat(&fbdo, PATH_ALCANCE)) {
-    float novo = limitarAlcance(fbdo.to<float>());
-    if (fabsf(novo - alcanceMaximo_m) > 0.001f) {
-      Serial.printf("[Config] Alcance alterado: %.2f m -> %.2f m\n", alcanceMaximo_m, novo);
-      alcanceMaximo_m = novo;
+    int32_t novo = alcanceParaMm(fbdo.to<float>());
+    if (novo != alcanceMaximo_mm) {
+      Serial.printf("[Config] Alcance alterado: %ld mm -> %ld mm\n", (long)alcanceMaximo_mm, (long)novo);
+      alcanceMaximo_mm = novo;
     }
   }
 }
@@ -264,15 +319,16 @@ void loop() {
     return;
   }
 
-  float distancia_m = lerDistancia_m();
-  Nivel nivel = classificar(distancia_m, alcanceMaximo_m);
+  int32_t distancia_mm = lerDistancia_mm();
+  bool sensorOk = saudeSensor.ok();
+  Nivel nivel = sensorOk ? classificarMm(distancia_mm, alcanceMaximo_mm) : Nivel::Nenhuma;
   unsigned long agora = millis();
 
   if (Firebase.ready()) {
-    bool mudou = !jaEnviouAlgo || nivel != ultimoNivelEnviado;
+    bool mudou = !jaEnviouAlgo || nivel != ultimoNivelEnviado || sensorOk != ultimoSensorOkEnviado;
     if ((mudou && agora - ultimoEnvio >= INTERVALO_MIN_ENVIO_MS) ||
         agora - ultimoEnvio >= INTERVALO_HEARTBEAT_MS) {
-      enviarEstado(distancia_m, nivel);
+      enviarEstado(distancia_mm, nivel, sensorOk);
     }
     if (millis() - ultimaLeituraConfig >= INTERVALO_CONFIG_MS) {
       lerAlcanceConfigurado();
@@ -281,8 +337,10 @@ void loop() {
 
   if (agora - ultimoLog >= 1000) {
     ultimoLog = agora;
-    Serial.printf("Dist: %.2fm | Alcance: %.2fm | Alerta: %s | Firebase: %s\n",
-                  distancia_m, alcanceMaximo_m, nomeNivel(nivel),
+    Serial.printf("Dist: %.2fm | Alcance: %.2fm | Alerta: %s | Sensor: %s | Firebase: %s\n",
+                  distancia_mm < 0 ? SEM_OBSTACULO : distancia_mm / 1000.0f,
+                  alcanceMaximo_mm / 1000.0f, nomeNivel(nivel),
+                  sensorOk ? "ok" : "FALHA",
                   Firebase.ready() ? "ok" : "aguardando");
   }
 

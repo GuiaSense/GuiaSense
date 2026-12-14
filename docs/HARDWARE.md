@@ -23,12 +23,18 @@
 
 ## Primeiro uso (Wi-Fi)
 
-1. Ligue o óculos. Sem rede conhecida, ele cria o Wi-Fi **GuiaSense-Setup**.
-2. Conecte o celular nessa rede e abra `http://192.168.4.1`.
+1. Ligue o óculos. Sem rede conhecida, ele cria o Wi-Fi **GuiaSense-Setup**, protegido por senha (WPA2).
+2. Conecte o celular nessa rede com a senha `PORTAL_SENHA` que você definiu em `secrets.h` e abra `http://192.168.4.1`.
 3. Informe SSID e senha (2,4 GHz). Ele reinicia e conecta.
 4. Se a rede salva ficar indisponível, o portal abre e, após 3 min, o óculos reinicia e tenta de novo.
 
 Opcional: defina `WIFI_SSID_PADRAO` em `secrets.h` para uma rede usada quando nada foi salvo.
+
+`PORTAL_SENHA` (8 a 63 caracteres) é **obrigatória**: sem ela, ou com tamanho inválido, o firmware nem compila. Sem senha, qualquer pessoa por perto poderia entrar no portal e trocar a rede do óculos.
+
+## Sensor com problema
+
+Se o VL53L0X não responder no boot ou parar de responder (fio solto, mau contato), o óculos **continua ligado**, publica `sensor_ok: false` e tenta religar o sensor a cada 5 s. O app vibra com um padrão próprio de aviso e o painel mostra "Sensor com falha": isso **não** significa "caminho livre". Verifique SDA = GPIO 8, SCL = GPIO 9, 3V3 e GND.
 
 ## Log serial esperado
 
