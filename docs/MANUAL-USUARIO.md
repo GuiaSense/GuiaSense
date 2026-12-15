@@ -3,6 +3,9 @@
 Este manual é para **quem usa o óculos** e para **quem ajuda a configurar** (familiar,
 acompanhante, professor). Não precisa saber programar.
 
+> **Versão ilustrada:** [Manual-GuiaSense.pdf](manual/Manual-GuiaSense.pdf), com desenhos das
+> vibrações e prints do app (fonte em [manual/manual-ilustrado.html](manual/manual-ilustrado.html)).
+
 ## O que o GuiaSense faz
 
 O óculos tem um sensor laser na frente que mede a distância até o que está à frente do
@@ -39,7 +42,8 @@ O GuiaSense **complementa** a bengala: ela continua sendo usada para o chão.
 5. No celular, abra o app do relógio (ex.: **Galaxy Wearable**) → Notificações → ative o
    **Guia Sense** e a opção de mostrar mesmo usando o celular.
 6. **Wi-Fi do óculos** (opcional, para o acompanhamento pela internet):
-   1. Ligue o óculos. Sem rede conhecida ele cria a rede **GuiaSense-Setup** (a senha está
+   1. Ligue o óculos. Sem rede salva (ou sem achar a rede salva por 3 minutos) ele cria a
+      rede **GuiaSense-Setup** (a senha está
       na etiqueta do óculos ou com quem montou o dispositivo).
    2. Conecte o celular nessa rede e abra **http://192.168.4.1**.
    3. Escolha a rede de casa (2,4 GHz), digite a senha e toque em **Salvar e reiniciar**.
@@ -90,7 +94,7 @@ Bluetooth ligado.
 | Nada vibra e o app diz "Óculos offline" | Óculos ligado e carregado? Bluetooth do celular ligado? Aproxime o celular do óculos |
 | Alerta "Falha no sensor do óculos" | Não confie no caminho livre. Desligue e ligue o óculos; se persistir, procure quem fez a manutenção |
 | Os alertas param com a tela apagada | Refaça "Garantir alertas com a tela apagada" no app |
-| A rede GuiaSense-Setup não aparece | O óculos já está conectado a uma rede salva. Para trocar de rede, peça ajuda técnica |
+| A rede GuiaSense-Setup não aparece | O óculos já está conectado a uma rede salva (ela só aparece depois de 3 minutos sem achar essa rede). Para trocar de rede, peça ajuda técnica |
 | O alcance mudou no app mas o óculos não obedece | O óculos está sem internet: ele aplica o novo valor quando reconectar |
 
 ## Cuidados

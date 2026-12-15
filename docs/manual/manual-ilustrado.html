@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuiaSense — Manual ilustrado</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  :root {
+    --azul: #1565C0; --azul-claro: #E3F2FD; --verde: #2E7D32; --leve: #7CB342;
+    --media: #EF6C00; --forte: #C62828; --cinza: #546E7A; --tinta: #1B1F24; --fundo: #F5F7FA;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: var(--tinta); margin: 0;
+         font-size: 11.5pt; line-height: 1.4; }
+  main { max-width: 190mm; margin: 0 auto; padding: 8mm 0; }
+  .pagina { page-break-after: always; break-after: page; }
+  .pagina:last-child { page-break-after: auto; break-after: auto; }
+  h1 { font-size: 30pt; color: var(--azul); margin: 0 0 4mm; line-height: 1.1; }
+  h2 { font-size: 19pt; color: var(--azul); margin: 0 0 4mm; padding-bottom: 2mm;
+       border-bottom: 3px solid var(--azul-claro); display: flex; align-items: center; gap: 3mm; }
+  h2 .num { background: var(--azul); color: #fff; border-radius: 50%; width: 10mm; height: 10mm;
+            display: inline-flex; align-items: center; justify-content: center; font-size: 14pt; flex: none; }
+  h3 { font-size: 13.5pt; margin: 5mm 0 2mm; }
+  p { margin: 0 0 3mm; }
+  figure { margin: 3mm 0 5mm; }
+  figcaption { font-size: 10pt; color: var(--cinza); margin-top: 1.5mm; text-align: center; }
+  svg { display: block; width: 100%; height: auto; }
+  .aviso { border-left: 6px solid var(--forte); background: #FFEBEE; padding: 3mm 4mm; border-radius: 2mm; margin: 4mm 0; }
+  .dica { border-left: 6px solid var(--azul); background: var(--azul-claro); padding: 3mm 4mm; border-radius: 2mm; margin: 4mm 0; }
+  .ok { border-left: 6px solid var(--verde); background: #E8F5E9; padding: 3mm 4mm; border-radius: 2mm; margin: 4mm 0; }
+
+  /* capa */
+  .capa { display: flex; flex-direction: column; justify-content: space-between; min-height: 255mm; }
+  .capa .topo { margin-top: 10mm; }
+  .capa .sub { font-size: 15pt; color: var(--cinza); margin: 0 0 8mm; }
+  .capa ul { font-size: 13pt; padding-left: 6mm; }
+  .capa .rodape { font-size: 10.5pt; color: var(--cinza); border-top: 1px solid #CFD8DC; padding-top: 3mm; }
+
+  /* passos */
+  .passo { display: grid; grid-template-columns: 44mm 1fr; gap: 6mm; align-items: start; margin: 0 0 6mm;
+           break-inside: avoid; page-break-inside: avoid; }
+  .passo img { width: 100%; height: 62mm; object-fit: cover; object-position: top; border: 1px solid #CFD8DC; border-radius: 3mm; box-shadow: 0 1mm 2mm rgba(0,0,0,.12); }
+  .passo.grande { grid-template-columns: 50mm 1fr; }
+  .passo.grande img { height: 86mm; }
+  .passo.ic { grid-template-columns: 20mm 1fr; gap: 8mm; margin-left: 12mm; margin-bottom: 4mm; }
+  .passo ol, .passo ul { margin: 0; padding-left: 6mm; }
+  .passo li { margin-bottom: 1.5mm; }
+  .botao { display: inline-block; border-radius: 6mm; padding: 0.5mm 3mm; color: #fff; font-weight: 600; font-size: 11pt; white-space: nowrap; }
+  .botao.azul { background: var(--azul); }
+  .botao.escuro { background: #424242; }
+  .botao.verde { background: var(--verde); }
+
+  /* tabelas */
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 11.5pt; }
+  th, td { border: 1px solid #CFD8DC; padding: 2.2mm 3mm; text-align: left; vertical-align: top; }
+  th { background: var(--azul-claro); }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  .icone { font-size: 16pt; width: 12mm; text-align: center; }
+
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .cartao { background: var(--fundo); border-radius: 3mm; padding: 4mm; break-inside: avoid; }
+  .cartao h3 { margin-top: 0; }
+  .sim li::marker { content: "✔  "; color: var(--verde); }
+  .nao li::marker { content: "✘  "; color: var(--forte); }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ===================== CAPA ===================== -->
+<section class="pagina capa">
+  <div class="topo">
+    <svg viewBox="0 0 640 260" role="img" aria-label="Desenho do óculos GuiaSense com o sensor na frente emitindo o feixe laser">
+      <defs>
+        <linearGradient id="feixe" x1="0" x2="1">
+          <stop offset="0" stop-color="#C62828" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#C62828" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <!-- feixe -->
+      <polygon points="330,105 640,40 640,170" fill="url(#feixe)"/>
+      <!-- armação -->
+      <path d="M40 110 Q40 70 90 70 L170 70 Q205 70 205 110 Q205 160 150 165 L95 165 Q40 160 40 110 Z" fill="#E3F2FD" stroke="#1B1F24" stroke-width="8"/>
+      <path d="M255 110 Q255 70 290 70 L300 70" fill="none" stroke="#1B1F24" stroke-width="8"/>
+      <path d="M205 100 Q230 85 255 100" fill="none" stroke="#1B1F24" stroke-width="8"/>
+      <path d="M255 110 Q255 160 300 165" fill="none" stroke="#1B1F24" stroke-width="8"/>
+      <line x1="40" y1="95" x2="5" y2="85" stroke="#1B1F24" stroke-width="8" stroke-linecap="round"/>
+      <!-- módulo -->
+      <rect x="270" y="78" width="60" height="58" rx="8" fill="#1565C0" stroke="#1B1F24" stroke-width="4"/>
+      <circle cx="318" cy="107" r="9" fill="#C62828" stroke="#fff" stroke-width="3"/>
+      <text x="300" y="155" font-size="13" text-anchor="middle" fill="#1B1F24" font-family="Segoe UI, Arial">sensor</text>
+      <!-- obstáculo -->
+      <rect x="560" y="20" width="18" height="190" rx="4" fill="#78909C"/>
+      <text x="569" y="240" font-size="15" text-anchor="middle" fill="#546E7A" font-family="Segoe UI, Arial">obstáculo</text>
+    </svg>
+    <h1>GuiaSense<br>Manual ilustrado</h1>
+    <p class="sub">Óculos sensorial que avisa de obstáculos na altura do rosto vibrando o relógio no pulso.</p>
+    <p><strong>Para quem é:</strong> quem usa o óculos e quem ajuda a configurar (familiar, acompanhante, professor). Não precisa saber programar.</p>
+    <ul>
+      <li>1. Como o aviso chega até você</li>
+      <li>2. O que cada vibração quer dizer</li>
+      <li>3. Primeira configuração, passo a passo</li>
+      <li>4. Uso no dia a dia e ajuste do alcance</li>
+      <li>5. Funciona sem internet?</li>
+      <li>6. Problemas comuns e cuidados</li>
+    </ul>
+  </div>
+  <div class="rodape">
+    Projeto de TCC — Técnico em Desenvolvimento de Sistemas, SENAI Feira de Santana – BA.<br>
+    Versão em texto: <em>docs/MANUAL-USUARIO.md</em> · Painel na internet: guiasense.github.io/GuiaSense
+  </div>
+</section>
+
+<!-- ===================== 1. CAMINHO DO ALERTA ===================== -->
+<section class="pagina">
+  <h2><span class="num">1</span> Como o aviso chega até você</h2>
+  <p>O sensor laser na frente do óculos mede a distância até o que está diante do rosto: galhos, placas,
+     portas abertas, orelhões. O próprio óculos decide se é preciso avisar e manda o aviso para o celular.
+     O celular mostra a notificação e o <strong>relógio vibra no pulso</strong>.</p>
+
+  <figure>
+    <svg viewBox="0 0 680 330" role="img" aria-label="Diagrama: o óculos envia o aviso ao celular por Bluetooth, sem internet; o celular envia ao relógio, que vibra. Quando há internet, o óculos também envia ao banco de dados, que alimenta o app e o site.">
+      <defs>
+        <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#1B1F24"/>
+        </marker>
+        <marker id="setaCinza" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#78909C"/>
+        </marker>
+      </defs>
+      <g font-family="Segoe UI, Arial" font-size="15" text-anchor="middle">
+        <!-- óculos -->
+        <rect x="10" y="60" width="160" height="110" rx="14" fill="#E3F2FD" stroke="#1565C0" stroke-width="3"/>
+        <path d="M45 110 q0-18 20-18 h22 q12 0 12 18 q0 18-20 18 h-14 q-20 0-20-18z M99 105 q8-6 16 0 M115 110 q0-18 12-18 h4" fill="none" stroke="#1B1F24" stroke-width="5"/>
+        <rect x="118" y="96" width="24" height="24" rx="4" fill="#1565C0"/>
+        <text x="90" y="155" font-weight="700">Óculos</text>
+        <!-- celular -->
+        <rect x="260" y="60" width="160" height="110" rx="14" fill="#E3F2FD" stroke="#1565C0" stroke-width="3"/>
+        <rect x="318" y="74" width="44" height="66" rx="7" fill="#fff" stroke="#1B1F24" stroke-width="4"/>
+        <rect x="325" y="86" width="30" height="8" rx="2" fill="#1565C0"/>
+        <text x="340" y="160" font-weight="700">Celular (app)</text>
+        <!-- relógio -->
+        <rect x="510" y="60" width="160" height="110" rx="14" fill="#E3F2FD" stroke="#1565C0" stroke-width="3"/>
+        <rect x="574" y="70" width="32" height="14" fill="#1B1F24"/>
+        <rect x="574" y="126" width="32" height="14" fill="#1B1F24"/>
+        <circle cx="590" cy="105" r="24" fill="#fff" stroke="#1B1F24" stroke-width="4"/>
+        <path d="M553 95 q-6 10 0 20 M545 90 q-10 15 0 30 M627 95 q6 10 0 20 M635 90 q10 15 0 30" fill="none" stroke="#C62828" stroke-width="3"/>
+        <text x="590" y="160" font-weight="700">Relógio vibra</text>
+        <!-- setas principais -->
+        <line x1="172" y1="100" x2="256" y2="100" stroke="#1B1F24" stroke-width="3.5" marker-end="url(#seta)"/>
+        <text x="214" y="88" font-size="13" font-weight="700" fill="#2E7D32">Bluetooth</text>
+        <text x="214" y="122" font-size="12" fill="#2E7D32">sem internet</text>
+        <line x1="422" y1="100" x2="506" y2="100" stroke="#1B1F24" stroke-width="3.5" marker-end="url(#seta)"/>
+        <text x="464" y="88" font-size="13" font-weight="700">notificação</text>
+        <!-- nuvem -->
+        <path d="M250 275 q-30 0-30-25 q0-25 30-25 q8-28 45-24 q20-22 50-8 q35-6 45 24 q30 2 30 28 q0 30-35 30 z" fill="#F5F7FA" stroke="#78909C" stroke-width="3" stroke-dasharray="7 5"/>
+        <text x="315" y="246" font-weight="700" fill="#546E7A">Internet (banco)</text>
+        <text x="315" y="264" font-size="12" fill="#546E7A">opcional</text>
+        <line x1="90" y1="172" x2="222" y2="232" stroke="#78909C" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#setaCinza)"/>
+        <line x1="380" y1="230" x2="360" y2="175" stroke="#78909C" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#setaCinza)"/>
+        <!-- site -->
+        <rect x="490" y="225" width="170" height="70" rx="10" fill="#F5F7FA" stroke="#78909C" stroke-width="3" stroke-dasharray="7 5"/>
+        <text x="575" y="255" font-weight="700" fill="#546E7A">Site / painel</text>
+        <text x="575" y="275" font-size="12" fill="#546E7A">acompanhar e ajustar</text>
+        <line x1="422" y1="262" x2="486" y2="262" stroke="#78909C" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#setaCinza)"/>
+        <text x="40" y="30" text-anchor="start" font-size="13" fill="#1B1F24">Linha cheia: caminho principal, funciona sem internet.</text>
+        <text x="40" y="48" text-anchor="start" font-size="13" fill="#546E7A">Tracejado: só com internet (acompanhar de longe e mudar o alcance).</text>
+      </g>
+    </svg>
+    <figcaption>O caminho do aviso: óculos → celular → relógio.</figcaption>
+  </figure>
+
+  <div class="dica"><strong>O GuiaSense complementa a bengala.</strong> A bengala continua sendo usada para o chão;
+    o óculos cuida do que está na altura do rosto.</div>
+
+  <h3>O que você precisa</h3>
+  <table>
+    <tr><td class="icone" aria-hidden="true">👓</td><td>O <strong>óculos GuiaSense</strong>, carregado (conector USB-C).</td></tr>
+    <tr><td class="icone" aria-hidden="true">📱</td><td>Um <strong>celular Android</strong> com o app <strong>Guia Sense</strong> instalado, com o Bluetooth ligado.</td></tr>
+    <tr><td class="icone" aria-hidden="true">⌚</td><td>Um <strong>smartwatch</strong> pareado ao celular (Galaxy Watch, Wear OS ou outro que mostre as notificações do celular).</td></tr>
+    <tr><td class="icone" aria-hidden="true">🌐</td><td><strong>Internet é opcional.</strong> Sem ela os avisos continuam pelo Bluetooth.</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 2. VIBRAÇÕES ===================== -->
+<section class="pagina">
+  <h2><span class="num">2</span> O que cada vibração quer dizer</h2>
+  <p>O alcance é a distância máxima em que o óculos começa a avisar. Ele é dividido em três faixas:
+     quanto mais perto o obstáculo, mais forte a vibração. O desenho abaixo usa o alcance <strong>Perto (1,00 m)</strong>.</p>
+
+  <figure>
+    <svg viewBox="0 0 680 210" role="img" aria-label="Faixas de distância vistas de cima com alcance de 1 metro: de 0 a 0,40 metro vibração forte; de 0,40 a 0,70 metro vibração média; de 0,70 a 1 metro vibração leve; acima de 1 metro sem vibração.">
+      <g font-family="Segoe UI, Arial" text-anchor="middle">
+        <!-- cabeça vista de cima -->
+        <ellipse cx="55" cy="95" rx="32" ry="38" fill="#FFE0B2" stroke="#1B1F24" stroke-width="3"/>
+        <path d="M84 80 L96 95 L84 110" fill="none" stroke="#1B1F24" stroke-width="3"/>
+        <rect x="80" y="86" width="14" height="18" rx="3" fill="#1565C0"/>
+        <text x="55" y="155" font-size="13">você</text>
+        <!-- faixas: 0 m em x=100, 1 m em x=580 (480 px por metro) -->
+        <rect x="100" y="45" width="192" height="100" fill="#C62828"/>
+        <rect x="292" y="45" width="144" height="100" fill="#EF6C00"/>
+        <rect x="436" y="45" width="144" height="100" fill="#7CB342"/>
+        <rect x="580" y="45" width="95" height="100" fill="#ECEFF1"/>
+        <text x="196" y="92" font-size="20" font-weight="700" fill="#fff">FORTE</text>
+        <text x="196" y="115" font-size="13" fill="#fff">pare</text>
+        <text x="364" y="92" font-size="20" font-weight="700" fill="#fff">MÉDIA</text>
+        <text x="364" y="115" font-size="13" fill="#fff">atenção</text>
+        <text x="508" y="92" font-size="20" font-weight="700" fill="#1B1F24">LEVE</text>
+        <text x="508" y="115" font-size="13" fill="#1B1F24">ainda longe</text>
+        <text x="627" y="92" font-size="13" fill="#546E7A">sem</text>
+        <text x="627" y="110" font-size="13" fill="#546E7A">vibração</text>
+        <!-- régua -->
+        <g font-size="13" fill="#1B1F24">
+          <line x1="100" y1="160" x2="675" y2="160" stroke="#1B1F24" stroke-width="2"/>
+          <line x1="100" y1="153" x2="100" y2="167" stroke="#1B1F24" stroke-width="2"/><text x="100" y="185">0</text>
+          <line x1="292" y1="153" x2="292" y2="167" stroke="#1B1F24" stroke-width="2"/><text x="292" y="185">0,40 m</text>
+          <line x1="436" y1="153" x2="436" y2="167" stroke="#1B1F24" stroke-width="2"/><text x="436" y="185">0,70 m</text>
+          <line x1="580" y1="153" x2="580" y2="167" stroke="#1B1F24" stroke-width="2"/><text x="580" y="185">1,00 m</text>
+          <text x="196" y="205" fill="#546E7A">até 40% do alcance</text>
+          <text x="364" y="205" fill="#546E7A">40% a 70%</text>
+          <text x="508" y="205" fill="#546E7A">70% a 100%</text>
+        </g>
+        <text x="380" y="30" font-size="13" fill="#546E7A">visto de cima, olhando para a frente</text>
+      </g>
+    </svg>
+    <figcaption>As faixas acompanham o alcance escolhido. Com 1,50 m: forte até 0,60 m, média até 1,05 m, leve até 1,50 m.</figcaption>
+  </figure>
+
+  <h3>Como cada aviso vibra no relógio</h3>
+  <figure>
+    <svg viewBox="0 0 760 340" role="img" aria-label="Linha do tempo das vibrações. Leve: um pulso curto. Média: dois pulsos, repete a cada 3 segundos. Forte: três pulsos longos, repete a cada 3 segundos. Falha no sensor: quatro pulsos curtos. Óculos desconectado: dois pulsos bem longos.">
+      <g font-family="Segoe UI, Arial" font-size="14">
+        <!-- escala: 0,2 px por ms; início em x=200 -->
+        <g fill="#1B1F24">
+          <text x="10" y="40" font-weight="700">Leve</text>
+          <text x="10" y="57" font-size="11.5" fill="#546E7A">1 pulso curto</text>
+          <rect x="200" y="25" width="30" height="30" rx="4" fill="#7CB342"/>
+
+          <text x="10" y="100" font-weight="700">Média</text>
+          <text x="10" y="117" font-size="11.5" fill="#546E7A">2 pulsos · repete a cada 3 s</text>
+          <rect x="200" y="85" width="50" height="30" rx="4" fill="#EF6C00"/>
+          <rect x="274" y="85" width="50" height="30" rx="4" fill="#EF6C00"/>
+
+          <text x="10" y="160" font-weight="700">Forte</text>
+          <text x="10" y="177" font-size="11.5" fill="#546E7A">3 pulsos longos · repete a cada 3 s</text>
+          <rect x="200" y="145" width="100" height="30" rx="4" fill="#C62828"/>
+          <rect x="320" y="145" width="100" height="30" rx="4" fill="#C62828"/>
+          <rect x="440" y="145" width="100" height="30" rx="4" fill="#C62828"/>
+
+          <text x="10" y="220" font-weight="700">Falha no sensor</text>
+          <text x="10" y="237" font-size="11.5" fill="#546E7A">4 pulsos curtos</text>
+          <rect x="200" y="205" width="60" height="30" rx="4" fill="#6A1B9A"/>
+          <rect x="290" y="205" width="60" height="30" rx="4" fill="#6A1B9A"/>
+          <rect x="380" y="205" width="60" height="30" rx="4" fill="#6A1B9A"/>
+          <rect x="470" y="205" width="60" height="30" rx="4" fill="#6A1B9A"/>
+
+          <text x="10" y="280" font-weight="700">Óculos desconectado</text>
+          <text x="10" y="297" font-size="11.5" fill="#546E7A">2 pulsos bem longos</text>
+          <rect x="200" y="265" width="240" height="30" rx="4" fill="#37474F"/>
+          <rect x="500" y="265" width="240" height="30" rx="4" fill="#37474F"/>
+        </g>
+        <!-- eixo -->
+        <g font-size="11.5" fill="#546E7A" text-anchor="middle">
+          <line x1="200" y1="315" x2="745" y2="315" stroke="#90A4AE" stroke-width="1.5"/>
+          <line x1="200" y1="310" x2="200" y2="320" stroke="#90A4AE"/><text x="200" y="330">0 s</text>
+          <line x1="300" y1="310" x2="300" y2="320" stroke="#90A4AE"/><text x="300" y="330">0,5 s</text>
+          <line x1="400" y1="310" x2="400" y2="320" stroke="#90A4AE"/><text x="400" y="330">1 s</text>
+          <line x1="500" y1="310" x2="500" y2="320" stroke="#90A4AE"/><text x="500" y="330">1,5 s</text>
+          <line x1="600" y1="310" x2="600" y2="320" stroke="#90A4AE"/><text x="600" y="330">2 s</text><line x1="700" y1="310" x2="700" y2="320" stroke="#90A4AE"/><text x="700" y="330">2,5 s</text>
+        </g>
+      </g>
+    </svg>
+    <figcaption>Cada barra é um tempo de vibração, na escala real usada pelo app.</figcaption>
+  </figure>
+
+  <div class="aviso"><strong>4 pulsos curtos</strong> = o sensor falhou e o caminho <strong>não</strong> está sendo verificado.
+    <strong>2 pulsos bem longos</strong> = o celular perdeu contato com o óculos e você <strong>não</strong> está sendo avisado.
+    Nos dois casos, pare e use a bengala.</div>
+</section>
+
+<!-- ===================== 3. CONFIGURAÇÃO ===================== -->
+<section class="pagina">
+  <h2><span class="num">3</span> Primeira configuração (com ajuda)</h2>
+  <p>Faça uma vez, com alguém que enxerga a tela. Depois o dia a dia é só ligar o óculos.</p>
+
+  <div class="passo grande">
+    <img src="img/app-tela-inicial.png" alt="Tela inicial do app Guia Sense com os botões Iniciar alertas no relógio e Garantir alertas com a tela apagada">
+    <div>
+      <h3 style="margin-top:0">Passo 1 — Ligar os alertas</h3>
+      <ol>
+        <li><strong>Carregue o óculos</strong> pelo conector USB-C e ligue-o.</li>
+        <li>Instale e abra o app <strong>Guia Sense</strong> no celular.</li>
+        <li>Toque em <span class="botao azul">Iniciar alertas no relógio</span>.</li>
+        <li>Aceite as permissões que o Android pedir:
+          <ul>
+            <li><strong>Notificações</strong>: é por elas que o relógio vibra;</li>
+            <li><strong>Dispositivos próximos / Bluetooth</strong>: é o que faz o aviso funcionar sem internet.</li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="passo ic">
+    <svg viewBox="0 0 200 200" role="img" aria-label="Ícone de bateria com escudo, representando a economia de bateria desligada para o app">
+      <rect x="40" y="40" width="110" height="130" rx="14" fill="#E3F2FD" stroke="#1B1F24" stroke-width="6"/>
+      <rect x="75" y="22" width="40" height="20" rx="4" fill="#1B1F24"/>
+      <rect x="55" y="110" width="80" height="45" rx="6" fill="#7CB342"/>
+      <path d="M140 95 l35 12 v25 q0 25-35 40 q-35-15-35-40 v-25z" fill="#424242"/>
+      <path d="M125 132 l12 12 l22-24" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h3 style="margin-top:0">Passo 2 — Alertas com a tela apagada</h3>
+      <p>Toque em <span class="botao escuro">Garantir alertas com a tela apagada</span> e siga o passo a passo do app:</p>
+      <ul>
+        <li>tirar o Guia Sense da <strong>economia de bateria</strong>;</li>
+        <li>permitir o Guia Sense no modo <strong>Não perturbe</strong>.</li>
+      </ul>
+      <p>Sem isso o Android pode silenciar os avisos quando a tela apaga.</p>
+    </div>
+  </div>
+
+  <div class="passo ic">
+    <svg viewBox="0 0 200 200" role="img" aria-label="Ícone de relógio com sino de notificação">
+      <rect x="70" y="15" width="60" height="30" fill="#1B1F24"/>
+      <rect x="70" y="155" width="60" height="30" fill="#1B1F24"/>
+      <circle cx="100" cy="100" r="62" fill="#fff" stroke="#1B1F24" stroke-width="8"/>
+      <path d="M78 115 v-20 q0-22 22-22 q22 0 22 22 v20 l8 8 h-60z" fill="#1565C0"/>
+      <circle cx="100" cy="133" r="7" fill="#1565C0"/>
+    </svg>
+    <div>
+      <h3 style="margin-top:0">Passo 3 — Notificações no relógio</h3>
+      <ol>
+        <li>No celular, abra o app do relógio (por exemplo, <strong>Galaxy Wearable</strong>).</li>
+        <li>Entre em <strong>Notificações</strong> e ative o <strong>Guia Sense</strong>.</li>
+        <li>Ative a opção de mostrar as notificações <strong>mesmo usando o celular</strong>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="passo ic">
+    <svg viewBox="0 0 200 200" role="img" aria-label="Ícone de Wi-Fi">
+      <g fill="none" stroke="#1565C0" stroke-width="14" stroke-linecap="round">
+        <path d="M30 85 q70-60 140 0"/>
+        <path d="M55 112 q45-38 90 0"/>
+        <path d="M80 138 q20-16 40 0"/>
+      </g>
+      <circle cx="100" cy="162" r="11" fill="#1565C0"/>
+    </svg>
+    <div>
+      <h3 style="margin-top:0">Passo 4 — Wi-Fi do óculos (opcional)</h3>
+      <p>Só é preciso para acompanhar pela internet e mudar o alcance de longe.</p>
+      <ol>
+        <li>Com o óculos ligado, se ele não tiver rede salva (ou não achar a rede salva por 3 minutos), aparece a rede <strong>GuiaSense-Setup</strong>. A senha está na etiqueta do óculos ou com quem montou o dispositivo.</li>
+        <li>Conecte o celular nessa rede e abra <strong>http://192.168.4.1</strong>.</li>
+        <li>Escolha a rede de casa (2,4 GHz), digite a senha e toque em <strong>Salvar e reiniciar</strong>.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4. DIA A DIA ===================== -->
+<section class="pagina">
+  <h2><span class="num">4</span> Uso no dia a dia e ajuste do alcance</h2>
+  <ol>
+    <li>Ligue o óculos e coloque-o no rosto.</li>
+    <li>No app, deixe os alertas ligados. A notificação fixa no celular mostra a situação:</li>
+  </ol>
+  <table>
+    <tr><th class="icone" aria-hidden="true"></th><th>Notificação</th><th>Significa</th></tr>
+    <tr><td class="icone" aria-hidden="true">🟢</td><td>“Conectado ao óculos por Bluetooth (funciona sem internet)”</td><td>Tudo certo.</td></tr>
+    <tr><td class="icone" aria-hidden="true">🔵</td><td>“Conectado ao óculos pela internet”</td><td>Funcionando, mas sem o Bluetooth. Ligue o Bluetooth do celular.</td></tr>
+    <tr><td class="icone" aria-hidden="true">🔴</td><td>“Óculos offline”</td><td>O celular não recebe nada do óculos. Veja “Problemas comuns”.</td></tr>
+  </table>
+  <p>3. Caminhe normalmente. O relógio vibra conforme a página 2.</p>
+
+  <h3>Ajustar o alcance</h3>
+  <div class="passo grande">
+    <img src="img/app-alcance.png" alt="Tela do app com a configuração do alcance: modos Perto 1 metro e Médio 1,5 metro, controle deslizante de 0,5 a 2 metros e botão Salvar Configuração">
+    <div>
+      <p>Pelo app ou pelo site <strong>guiasense.github.io/GuiaSense</strong>:</p>
+      <ul>
+        <li><strong>Perto (1,00 m)</strong>: ambientes fechados, corredores, casa.</li>
+        <li><strong>Médio (1,50 m)</strong>: ruas e lugares abertos.</li>
+        <li><strong>Ajuste personalizado</strong>: de 0,50 m a 2,00 m, pelo controle deslizante.</li>
+      </ul>
+      <p>Depois toque em <span class="botao verde">Salvar Configuração</span>.</p>
+      <div class="ok">O óculos recebe o novo alcance pela internet e <strong>guarda na memória</strong>: continua usando
+        o último valor mesmo sem internet ou depois de desligado.</div>
+      <p>Logo abaixo, o quadro <strong>“Como Funciona a Vibração”</strong> mostra as faixas do alcance escolhido.
+        Com o óculos conectado, o app também mostra a <strong>distância</strong> e a <strong>intensidade</strong> atuais.</p>
+    </div>
+  </div>
+
+  </section>
+
+<!-- ===================== 5. SEM INTERNET ===================== -->
+<section class="pagina">
+  <h2><span class="num">5</span> Funciona sem internet?</h2>
+  <p><strong>Sim.</strong> O óculos mede e decide o aviso sozinho e o manda direto para o celular por
+     <strong>Bluetooth</strong>. O celular gera a notificação e o relógio vibra.</p>
+
+  <div class="duas">
+    <div class="cartao">
+      <h3>Sem internet</h3>
+      <ul class="sim">
+        <li>os avisos de obstáculo continuam;</li>
+        <li>o alcance usado é o último cadastrado;</li>
+      </ul>
+      <ul class="nao">
+        <li>não dá para <strong>mudar</strong> o alcance (isso vem pela internet);</li>
+        <li>o site não mostra o óculos ao vivo.</li>
+      </ul>
+    </div>
+    <div class="cartao">
+      <h3>Quando a internet volta</h3>
+      <ul class="sim">
+        <li>o óculos envia sozinho o estado atual ao banco;</li>
+        <li>o site volta a mostrar o óculos ao vivo;</li>
+        <li>um alcance novo salvo no app ou no site é aplicado.</li>
+      </ul>
+    </div>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 680 190" role="img" aria-label="O celular precisa estar perto do óculos, no bolso ou na bolsa, com o Bluetooth ligado.">
+      <g font-family="Segoe UI, Arial" text-anchor="middle">
+        <!-- pessoa -->
+        <circle cx="150" cy="40" r="22" fill="#FFE0B2" stroke="#1B1F24" stroke-width="3"/>
+        <rect x="160" y="32" width="18" height="12" rx="3" fill="#1565C0"/>
+        <path d="M150 62 v70 M150 80 l-30 35 M150 80 l30 35 M150 132 l-22 50 M150 132 l22 50" stroke="#1B1F24" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <rect x="168" y="118" width="16" height="24" rx="3" fill="#fff" stroke="#1B1F24" stroke-width="3"/>
+        <path d="M190 55 q25 40 0 75" fill="none" stroke="#2E7D32" stroke-width="3" stroke-dasharray="5 5"/>
+        <!-- texto -->
+        <g text-anchor="start" font-size="15">
+          <text x="250" y="60" font-weight="700" fill="#2E7D32">Celular perto do óculos</text>
+          <text x="250" y="85">no bolso ou na bolsa, a poucos metros,</text>
+          <text x="250" y="108">com o <tspan font-weight="700">Bluetooth ligado</tspan>.</text>
+          <text x="250" y="140" fill="#546E7A">Não precisa parear: o app encontra o óculos sozinho.</text>
+        </g>
+      </g>
+    </svg>
+  </figure>
+</section>
+
+<!-- ===================== 6. PROBLEMAS ===================== -->
+<section class="pagina">
+  <h2><span class="num">6</span> Problemas comuns e cuidados</h2>
+  <table>
+    <tr><th class="icone" aria-hidden="true"></th><th>Sintoma</th><th>O que fazer</th></tr>
+    <tr><td class="icone" aria-hidden="true">⌚</td><td>O relógio não vibra, mas o celular mostra o aviso</td><td>Verifique as notificações do Guia Sense no app do relógio (passo 3).</td></tr>
+    <tr><td class="icone" aria-hidden="true">📵</td><td>Nada vibra e o app diz “Óculos offline”</td><td>O óculos está ligado e carregado? O Bluetooth do celular está ligado? Aproxime o celular do óculos.</td></tr>
+    <tr><td class="icone" aria-hidden="true">⚠️</td><td>Aviso “Falha no sensor do óculos”</td><td>Não confie no caminho livre. Desligue e ligue o óculos; se continuar, procure quem faz a manutenção.</td></tr>
+    <tr><td class="icone" aria-hidden="true">🌙</td><td>Os avisos param com a tela apagada</td><td>Refaça “Garantir alertas com a tela apagada” no app (passo 2).</td></tr>
+    <tr><td class="icone" aria-hidden="true">📶</td><td>A rede GuiaSense-Setup não aparece</td><td>O óculos já está conectado a uma rede salva. Ela aparece se ele ficar 3 minutos sem achar essa rede. Para trocar de rede, peça ajuda técnica.</td></tr>
+    <tr><td class="icone" aria-hidden="true">📏</td><td>O alcance mudou no app, mas o óculos não obedece</td><td>O óculos está sem internet. Ele aplica o novo valor quando reconectar.</td></tr>
+  </table>
+
+  <h3>Cuidados</h3>
+  <table>
+    <tr><td class="icone" aria-hidden="true">🪟</td><td>O sensor laser não enxerga bem <strong>vidro</strong>, superfícies <strong>muito escuras</strong> e <strong>sol forte</strong>.</td></tr>
+    <tr><td class="icone" aria-hidden="true">🔦</td><td>O sensor só “vê” o que está <strong>à frente do rosto</strong>, num cone estreito. Vire a cabeça para “olhar” para os lados.</td></tr>
+    <tr><td class="icone" aria-hidden="true">🔋</td><td>Carregue o óculos, o celular e o relógio <strong>todos os dias</strong>.</td></tr>
+    <tr><td class="icone" aria-hidden="true">🦯</td><td>Em caso de dúvida, <strong>pare</strong> e use a bengala.</td></tr>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

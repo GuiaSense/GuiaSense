@@ -81,6 +81,7 @@ Testes: `npm install` (uma vez) e `npm test`.
 
 ## Documentação
 - [**Manual do usuário**](docs/MANUAL-USUARIO.md) — para quem usa o óculos e quem ajuda a configurar
+  ([versão ilustrada em PDF](docs/manual/Manual-GuiaSense.pdf))
 - [Implantação e manutenção](docs/IMPLANTACAO.md) — Firebase, firmware, site e app do zero
 - [Histórico de versões](CHANGELOG.md)
 - [Arquitetura e contrato de dados](docs/ARQUITETURA.md)

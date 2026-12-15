@@ -8,7 +8,7 @@
 - Alcance cadastrado salvo na memória do óculos (vale offline e após reiniciar).
 - Envio imediato do estado ao banco quando a internet volta.
 - Ambiente de simulação `wokwi_offline` (firmware sem internet).
-- Documentação: [Manual do usuário](docs/MANUAL-USUARIO.md),
+- Documentação: [Manual do usuário](docs/MANUAL-USUARIO.md) (com [versão ilustrada em PDF](docs/manual/Manual-GuiaSense.pdf)),
   [Implantação e manutenção](docs/IMPLANTACAO.md) e este histórico.
 
 ### Alterado
