@@ -1,4 +1,4 @@
-// Testes da lógica web: node --test tests/
+// Testes da lógica web: node --test tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const A = require('../alerta.js');
@@ -37,6 +37,32 @@ test('estaOnline usa a hora do servidor', () => {
   assert.equal(A.estaOnline(10_000, 14_000), true);
   assert.equal(A.estaOnline(10_000, 16_000), false);
   assert.equal(A.estaOnline(undefined, 16_000), false);
+});
+
+test('estaOnline recusa horário no futuro (estado forjado), mas tolera pequena diferença de relógio', () => {
+  assert.equal(A.estaOnline(11_500, 10_000), true);          // 1,5 s à frente: relógio levemente diferente
+  assert.equal(A.estaOnline(10_000 + 3_600_000, 10_000), false); // uma hora à frente: falso
+  assert.equal(A.estaOnline(NaN, 10_000), false);
+  assert.equal(A.estaOnline(Infinity, 10_000), false);
+});
+
+test('divisa entre níveis é decidida em milímetros inteiros, igual ao firmware e ao app', () => {
+  // Exemplo da falha: alcance 1,50 m e distância 0,60 m davam "Forte" aqui e "Média" no óculos.
+  assert.equal(A.classificar(0.60, 1.5), 'Media');
+  assert.equal(A.classificar(0.599, 1.5), 'Forte');
+  assert.equal(A.classificar(1.05, 1.5), 'Leve');
+  assert.equal(A.classificar(1.049, 1.5), 'Media');
+  assert.equal(A.classificar(1.50, 1.5), 'Nenhuma');
+  assert.equal(A.classificar(1.499, 1.5), 'Leve');
+  // varredura: nenhum caso no meio do caminho entre dois alcances "quebrados"
+  for (let alcanceMm = 500; alcanceMm <= 2000; alcanceMm += 5) {
+    for (let mm = 0; mm <= 2500; mm++) {
+      const esperado = mm * 100 < alcanceMm * 40 ? 'Forte'
+        : mm * 100 < alcanceMm * 70 ? 'Media'
+          : mm < alcanceMm ? 'Leve' : 'Nenhuma';
+      assert.equal(A.classificar(mm / 1000, alcanceMm / 1000), esperado, `${mm} mm, alcance ${alcanceMm} mm`);
+    }
+  }
 });
 
 test('barra de intensidade cresce quando o obstáculo se aproxima', () => {

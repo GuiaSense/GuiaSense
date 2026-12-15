@@ -1,6 +1,7 @@
 package com.guiasense.dehjp
 
 import com.guiasense.dehjp.AlertaVibracao.Nivel
+import com.guiasense.dehjp.AlertaVibracao.SituacaoOculos
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +52,60 @@ class AlertaVibracaoTest {
         assertTrue(AlertaVibracao.estaOnline(10_000, 14_000))
         assertFalse(AlertaVibracao.estaOnline(10_000, 16_000))
         assertFalse(AlertaVibracao.estaOnline(null, 16_000))
+    }
+
+    @Test fun horarioNoFuturoNaoContaComoOnline() {
+        // 1,5 s à frente: diferença de relógio tolerada; 1 hora à frente: estado forjado
+        assertTrue(AlertaVibracao.estaOnline(11_500, 10_000))
+        assertFalse(AlertaVibracao.estaOnline(10_000 + 3_600_000, 10_000))
+    }
+
+    @Test fun divisaEntreNiveisEDecididaEmMilimetros() {
+        // Falha dos testadores: alcance 1,50 m e distância 0,60 m davam "Forte" num código
+        // e "Média" no outro por causa do ponto flutuante.
+        assertEquals(Nivel.MEDIA, AlertaVibracao.classificar(0.60, 1.5))
+        assertEquals(Nivel.FORTE, AlertaVibracao.classificar(0.599, 1.5))
+        assertEquals(Nivel.LEVE, AlertaVibracao.classificar(1.05, 1.5))
+        assertEquals(Nivel.MEDIA, AlertaVibracao.classificar(1.049, 1.5))
+        assertEquals(Nivel.NENHUMA, AlertaVibracao.classificar(1.50, 1.5))
+        assertEquals(Nivel.LEVE, AlertaVibracao.classificar(1.499, 1.5))
+    }
+
+    @Test fun varreduraCompletaConcordaComAContaInteira() {
+        for (alcanceMm in 500..2000 step 5) {
+            for (mm in 0..2500) {
+                val esperado = when {
+                    mm * 100 < alcanceMm * 40 -> Nivel.FORTE
+                    mm * 100 < alcanceMm * 70 -> Nivel.MEDIA
+                    mm < alcanceMm -> Nivel.LEVE
+                    else -> Nivel.NENHUMA
+                }
+                assertEquals("$mm mm, alcance $alcanceMm mm", esperado,
+                    AlertaVibracao.classificar(mm / 1000.0, alcanceMm / 1000.0))
+            }
+        }
+    }
+
+    @Test fun situacaoDoOculos() {
+        assertEquals(SituacaoOculos.AGUARDANDO, AlertaVibracao.situacao(null, null, 10_000))
+        assertEquals(SituacaoOculos.ONLINE, AlertaVibracao.situacao(10_000, null, 12_000))
+        assertEquals(SituacaoOculos.ONLINE, AlertaVibracao.situacao(10_000, true, 12_000))
+        assertEquals(SituacaoOculos.SENSOR_COM_FALHA, AlertaVibracao.situacao(10_000, false, 12_000))
+        assertEquals(SituacaoOculos.OFFLINE, AlertaVibracao.situacao(10_000, true, 20_000))
+        // offline vale mais que sensor com falha: não há o que confiar em dado velho
+        assertEquals(SituacaoOculos.OFFLINE, AlertaVibracao.situacao(10_000, false, 20_000))
+        assertEquals(SituacaoOculos.OFFLINE, AlertaVibracao.situacao(10_000 + 3_600_000, true, 10_000))
+    }
+
+    @Test fun avisaPerdaDeSinalUmaVezSoDepoisDeEstarFuncionando() {
+        assertTrue(AlertaVibracao.deveAvisarPerdaDeSinal(SituacaoOculos.ONLINE, SituacaoOculos.OFFLINE))
+        assertTrue(AlertaVibracao.deveAvisarPerdaDeSinal(SituacaoOculos.SENSOR_COM_FALHA, SituacaoOculos.OFFLINE))
+        // já estava offline: não repete a cada segundo
+        assertFalse(AlertaVibracao.deveAvisarPerdaDeSinal(SituacaoOculos.OFFLINE, SituacaoOculos.OFFLINE))
+        // o app abriu com o óculos desligado: o usuário já sabe
+        assertFalse(AlertaVibracao.deveAvisarPerdaDeSinal(null, SituacaoOculos.OFFLINE))
+        assertFalse(AlertaVibracao.deveAvisarPerdaDeSinal(SituacaoOculos.AGUARDANDO, SituacaoOculos.OFFLINE))
+        assertFalse(AlertaVibracao.deveAvisarPerdaDeSinal(SituacaoOculos.ONLINE, SituacaoOculos.ONLINE))
     }
 
     @Test fun textosEmPortugues() {

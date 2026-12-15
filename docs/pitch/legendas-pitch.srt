@@ -1,0 +1,104 @@
+1
+00:00:00,000 --> 00:00:07,280
+ Imagine a sensação de liberdade de ir aonde quiser.
+
+2
+00:00:07,280 --> 00:00:12,000
+ Agora, imagine que cada passo é um desafio, cheio de obstáculos inesperados.
+
+3
+00:00:12,000 --> 00:00:15,480
+ Essa é a realidade para milhões de pessoas com deficiência visual.
+
+4
+00:00:15,480 --> 00:00:21,920
+ Globalmente, são mais de 2,2 bilhões de acordo com a IAPB, e no Brasil, quase 6,5 milhões
+
+5
+00:00:21,920 --> 00:00:23,600
+ de acordo com o IBGE.
+
+6
+00:00:23,600 --> 00:00:28,920
+ A falta de produtos tecnológicos acessíveis e o medo constante de colisões criam uma enorme
+
+7
+00:00:28,920 --> 00:00:31,880
+ barreira para a autonomia e segurança no dia a dia.
+
+8
+00:00:31,880 --> 00:00:34,920
+ Eles buscam mais independência e confiança.
+
+9
+00:00:34,920 --> 00:00:36,320
+ Mas há uma solução.
+
+10
+00:00:36,320 --> 00:00:40,640
+ Nosso projeto, o óculos de auxílio visual, está sendo desenvolvido para transformar
+
+11
+00:00:40,640 --> 00:00:41,920
+ essa realidade.
+
+12
+00:00:41,920 --> 00:00:47,240
+ É um dispositivo vestível e inteligente, projetado para devolver a segurança e autonomia.
+
+13
+00:00:47,240 --> 00:00:51,760
+ Utilizando sensores e processamento de dados, ele detecta obstáculos no caminho
+
+14
+00:00:51,760 --> 00:00:57,040
+ e alerta o usuário com feedback tátil, permitindo uma navegação muito mais segura.
+
+15
+00:00:57,040 --> 00:00:58,760
+ Qual o nosso diferencial?
+
+16
+00:00:58,760 --> 00:01:00,960
+ Nosso foco é a acessibilidade.
+
+17
+00:01:00,960 --> 00:01:05,400
+ Queremos oferecer uma solução com custo mais baixo que muitas alternativas existentes,
+
+18
+00:01:05,400 --> 00:01:08,560
+ que seja portátil, discreta e fácil de usar.
+
+19
+00:01:08,560 --> 00:01:10,120
+ O resultado direto?
+
+20
+00:01:10,120 --> 00:01:15,280
+ Maior segurança, aumento da autoconfiança e a possibilidade de participar mais ativamente
+
+21
+00:01:15,280 --> 00:01:19,640
+ na sociedade, com a dignidade de quem se move com independência.
+
+22
+00:01:19,640 --> 00:01:23,400
+ Já exploramos a viabilidade técnica para implementar essa tecnologia.
+
+23
+00:01:23,400 --> 00:01:27,680
+ Estamos prontos para desenvolver e escalar essa solução, que tem um potencial social
+
+24
+00:01:27,680 --> 00:01:29,480
+ e de mercado enorme.
+
+25
+00:01:29,480 --> 00:01:34,360
+ Óculos de auxílio visual, inovação a serviço da liberdade e independência.
+
+26
+00:01:34,360 --> 00:01:37,440
+ Junte-se a nós para construir um futuro mais acessível.
+

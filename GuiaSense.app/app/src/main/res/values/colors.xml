@@ -2,4 +2,8 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Cores do status do óculos: todas com contraste >= 4,5:1 sobre o fundo branco do cartão -->
+    <color name="status_online">#2E7D32</color>
+    <color name="status_offline">#595959</color>
+    <color name="status_falha">#C62828</color>
 </resources>

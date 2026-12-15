@@ -1,0 +1,13 @@
+{
+  "name": "guiasense",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GuiaSense — painel web do óculos sensorial (testes automáticos). O painel em si não precisa de build: é só abrir o index.html.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

@@ -1,15 +1,27 @@
 # Testes
 
 A regra de alerta existe em três linguagens; cada uma tem os **mesmos casos de teste**
-(limites de 40 % e 70 %, escala com o alcance, "sem obstáculo", textos do contrato).
+(limites de 40 % e 70 %, divisas exatas em milímetros, escala com o alcance, "sem obstáculo", textos do contrato).
+Além disso, o firmware (`alerta.h`), o app (`AlertaVibracao.kt`) e o site (`alerta.js`) foram comparados em
+**1,5 milhão de combinações** de alcance (0,50–2,00 m, passo de 5 mm) × distância (0–2,5 m, passo de 1 mm), nas versões em
+milímetros e em metros: o resultado dos três é idêntico.
 
 | Camada | Arquivo | Comando |
 |---|---|---|
 | Firmware (C++) | [firmware/test/test_alerta/test_main.cpp](../firmware/test/test_alerta/test_main.cpp) | `cd firmware && pio test -e native` |
 | App (Kotlin) | [AlertaVibracaoTest.kt](../GuiaSense.app/app/src/test/java/com/guiasense/dehjp/AlertaVibracaoTest.kt) | `cd GuiaSense.app && ./gradlew testDebugUnitTest` |
-| Web (JS) | [tests/alerta.test.js](../tests/alerta.test.js) | `node --test tests/` |
+| App (Kotlin) | [DecisorAlertaTest.kt](../GuiaSense.app/app/src/test/java/com/guiasense/dehjp/DecisorAlertaTest.kt) | (idem) — repetição do alerta, nível que piora, perda de sinal |
+| Web (JS) — regra | [tests/alerta.test.js](../tests/alerta.test.js) | `npm test` |
+| Web (JS) — painel | [tests/painel.test.js](../tests/painel.test.js) | `npm test` (jsdom, com Firebase e relógio falsos) |
+| Web — regras do banco | [tests/regras.test.js](../tests/regras.test.js) | `npm test` (confere a estrutura de `database.rules.json`) |
+| Web — SDK local | [tests/vendor.test.js](../tests/vendor.test.js) | `npm test` (SDK do Firebase íntegro e nenhum script externo) |
+
+Os testes do site precisam de `npm install` uma vez (instala o `jsdom`). **Use `npm test`** (= `node --test tests/*.test.js`):
+o comando antigo `node --test tests/` falha no Node 22, que trata a pasta como módulo.
 
 `pio test -e native` precisa de um `g++` no PATH (no Windows: MinGW/WinLibs em pasta **sem espaços**).
+
+O **CI do GitHub** ([github_actions.yml](../.github/workflows/github_actions.yml)) roda, a cada envio: `npm test` (site), `pio test -e native` (firmware) e `./gradlew testDebugUnitTest` (app). Os testes de interface do Android (Espresso) e o roteiro ponta a ponta abaixo precisam de emulador/Chrome e Firebase real, por isso ficam fora do CI.
 
 ## Testes ponta a ponta do painel web (Chrome real)
 
@@ -20,9 +32,11 @@ registrada: o teste nunca altera o banco. Uma faixa na página mostra cada passo
 ```bash
 "C:/Program Files/Google/Chrome/Application/chrome.exe" --remote-debugging-port=9333 --user-data-dir=%TEMP%/chrome-teste
 node tests/e2e/teste-site.mjs publicado    # https://guiasense.github.io/GuiaSense/
-node tests/e2e/teste-site.mjs antigo      # site antigo (repositório pessoal)
-node tests/e2e/teste-site.mjs corrigido    # index.html deste repositório
+python -m http.server 8765 --bind 127.0.0.1   # em outro terminal, na raiz do projeto
+node tests/e2e/teste-site.mjs corrigido    # index.html deste repositório, via http://localhost:8765
 ```
+
+O roteiro compara a regra do site com a de `firmware/GuiaSense/alerta.h` (lê os percentuais direto do arquivo), usa casos nas divisas exatas (40 %, 70 %, alcance 1,50 m × 0,60 m) e entende que, com o óculos desligado, a tela deve mostrar a leitura **"(simulado)"** em vez da última leitura do banco.
 
 **Resultado em 27/11/2026**
 
@@ -94,5 +108,19 @@ adb shell am instrument -w com.guiasense.dehjp.test/androidx.test.runner.Android
 | 5 | Aproximar a ~0,2 m | 3 pulsos longos (Forte) |
 | 6 | Afastar tudo | Notificação de alerta some |
 | 7 | Mudar para **Médio (1,50 m)** na web | Serial: `Alcance alterado: 1.00 m -> 1.50 m`; app atualiza sozinho |
-| 8 | Desligar o óculos | Em ~5 s web/app mostram "offline"; nenhum alerta com dado velho |
-| 9 | Ligar o óculos longe do Wi-Fi salvo | Aparece a rede `GuiaSense-Setup`; após 3 min reinicia |
+| 8 | Gerar um alerta Forte e desligar o óculos | Em ~5 s web/app mostram "offline"; a distância some da tela (`---`); a notificação do app vira "óculos desconectado" e vibra com padrão próprio; nenhum alerta com dado velho |
+| 9 | Ligar o óculos longe do Wi-Fi salvo | Aparece a rede `GuiaSense-Setup` (com senha `PORTAL_SENHA`); após 3 min reinicia |
+| 10 | Com o óculos ligado, soltar o fio do sensor (SDA/SCL) por alguns segundos | Em ~2 s a web mostra "Sensor com falha" (nunca "Livre") e o app vibra o aviso de sensor; ao religar, volta ao normal sozinho |
+| 11 | No app, tocar em **Garantir alertas com a tela apagada** | Pede para ignorar a otimização de bateria e abre o acesso a "Não perturbe"; sem isso o Android pode atrasar os alertas |
+
+## Funcionamento offline (Bluetooth)
+
+| Teste | Onde | O que prova |
+|---|---|---|
+| `test_pacote_ble` | firmware (`pio test -e native`) | pacote Bluetooth montado byte a byte |
+| `ProtocoloBleTest` (4 casos) | app (`./gradlew testDebugUnitTest`) | mesmos vetores decodificados no app; pacote inválido nunca vira alerta |
+| Simulação `wokwi_offline` | Wokwi | sem rede nenhuma, o log segue mostrando `Alerta: Leve/Media/Forte` ao girar o potenciômetro |
+| Simulação `wokwi` | Wokwi + site | ao conectar, o estado chega ao banco e o site fica "ao vivo" |
+
+O Bluetooth real (óculos ↔ celular) só pode ser testado com a placa e um celular: o Wokwi
+e o emulador Android não simulam BLE. Roteiro em [IMPLANTACAO.md](IMPLANTACAO.md#5-verificação-final-checklist).

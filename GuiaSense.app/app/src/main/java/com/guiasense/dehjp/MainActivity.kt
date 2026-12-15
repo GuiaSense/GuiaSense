@@ -1,11 +1,17 @@
 package com.guiasense.dehjp
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.Button
@@ -24,7 +30,7 @@ import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ValueEventListener
-import com.guiasense.dehjp.AlertaVibracao.Nivel
+import com.guiasense.dehjp.AlertaVibracao.SituacaoOculos
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private var alcanceMaximo = AlertaVibracao.ALCANCE_PADRAO_M
 
     private lateinit var btnConectar: Button
+    private lateinit var btnPermissoes: Button
     private lateinit var txtStatusConexao: TextView
     private lateinit var rbPerto: RadioButton
     private lateinit var rbMedio: RadioButton
@@ -62,6 +69,15 @@ class MainActivity : AppCompatActivity() {
     private var ultimoEstado: EstadoOculos? = null
     private var offsetServidorMs = 0L
 
+    // Bluetooth: é o que mantém os alertas funcionando sem internet.
+    private val pedirPermissaoBle =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+            if (r.values.any { !it }) {
+                showFeedback("Sem Bluetooth os alertas só chegam com internet.", erro = true)
+            }
+            iniciarServicoDeAlertas()
+        }
+
     private val pedirPermissaoNotificacao =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
             if (concedida) iniciarMonitoramento()
@@ -73,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         btnConectar = findViewById(R.id.btn_conectar)
+        btnPermissoes = findViewById(R.id.btn_permissoes)
         txtStatusConexao = findViewById(R.id.txt_status_conexao)
         rbPerto = findViewById(R.id.rb_perto)
         rbMedio = findViewById(R.id.rb_medio)
@@ -88,6 +105,7 @@ class MainActivity : AppCompatActivity() {
 
         MonitorService.criarCanais(this)
         setupMonitoramento()
+        btnPermissoes.setOnClickListener { garantirAlertasEmSegundoPlano() }
         setupRadioButtons()
         setupSeekBar()
         btnSalvar.setOnClickListener { salvarAlcance(alcanceMaximo) }
@@ -173,15 +191,35 @@ class MainActivity : AppCompatActivity() {
             else "Modo de teste (sem Firebase)"
             return
         }
-        val online = AlertaVibracao.estaOnline(e.atualizadoEmMs, System.currentTimeMillis() + offsetServidorMs)
-        txtStatusConexao.text = if (online) "🟢 Óculos conectado (ao vivo)" else "⚫ Óculos offline"
-        txtStatusConexao.setTextColor(ContextCompat.getColor(this,
-            if (online) android.R.color.holo_green_dark else android.R.color.darker_gray))
+        val situacao = AlertaVibracao.situacao(e.atualizadoEmMs, e.sensorOk, System.currentTimeMillis() + offsetServidorMs)
+        when (situacao) {
+            SituacaoOculos.ONLINE -> {
+                mostrarStatus("🟢 Óculos conectado (ao vivo)", R.color.status_online)
+                txtDistancia.text = AlertaVibracao.textoDistancia(e.distanciaM)
+                txtIntensidade.text = e.nivel.rotulo
+                atualizarBarra(AlertaVibracao.intensidade(e.distanciaM, alcanceMaximo))
+            }
+            SituacaoOculos.SENSOR_COM_FALHA -> {
+                // "Livre" NÃO é confiável quando o sensor não responde: mostrar a falha.
+                mostrarStatus("⚠️ Óculos conectado, mas o sensor está com falha", R.color.status_falha)
+                txtDistancia.text = "Sensor com falha"
+                txtIntensidade.text = "Falha no sensor ⚠️"
+                atualizarBarra(0.0)
+            }
+            else -> {
+                // Offline: a leitura antiga sai da tela (antes ficava "Forte 🔴" parado,
+                // como se o obstáculo ainda existisse).
+                mostrarStatus("⚫ Óculos offline", R.color.status_offline)
+                txtDistancia.text = "---"
+                txtIntensidade.text = "---"
+                atualizarBarra(0.0)
+            }
+        }
+    }
 
-        if (!online) return
-        txtDistancia.text = AlertaVibracao.textoDistancia(e.distanciaM)
-        txtIntensidade.text = e.nivel.rotulo
-        atualizarBarra(AlertaVibracao.intensidade(e.distanciaM, alcanceMaximo))
+    private fun mostrarStatus(texto: String, cor: Int) {
+        txtStatusConexao.text = texto
+        txtStatusConexao.setTextColor(ContextCompat.getColor(this, cor))
     }
 
     private fun salvarAlcance(alcance: Double) {
@@ -223,9 +261,40 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun iniciarMonitoramento() {
+        if (!OculosBle.temPermissoes(this)) pedirPermissaoBle.launch(OculosBle.permissoesNecessarias())
+        else iniciarServicoDeAlertas()
+    }
+
+    private fun iniciarServicoDeAlertas() {
         MonitorService.iniciar(this)
         showFeedback("Alertas ativados: o relógio vai vibrar com os obstáculos")
         handler.postDelayed({ atualizarBotaoMonitoramento() }, 300)
+    }
+
+    /**
+     * Passo a passo para os alertas não pararem com a tela apagada: (1) tirar o app da
+     * economia de bateria (Doze) e (2) liberar o acesso a "Não perturbe", para a vibração
+     * funcionar também nesse modo. Cada toque resolve a próxima pendência.
+     */
+    private fun garantirAlertasEmSegundoPlano() {
+        val pm = getSystemService(PowerManager::class.java)
+        val nm = getSystemService(NotificationManager::class.java)
+        try {
+            when {
+                !pm.isIgnoringBatteryOptimizations(packageName) -> {
+                    showFeedback("Toque em Permitir para o Android não pausar os alertas com a tela apagada.")
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                }
+                !nm.isNotificationPolicyAccessGranted -> {
+                    showFeedback("Ative o GuiaSense em \"Acesso a Não perturbe\" para os alertas vibrarem nesse modo.")
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                }
+                else -> showFeedback("Tudo certo: os alertas funcionam com a tela apagada e em Não perturbe.")
+            }
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Tela de configuração indisponível neste aparelho", e)
+            showFeedback("Abra as configurações do Android e libere o GuiaSense da economia de bateria.", erro = true)
+        }
     }
 
     private fun atualizarBotaoMonitoramento() {
@@ -288,7 +357,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFeedback(message: String, erro: Boolean = false) {
         txtFeedback.text = message
-        txtFeedback.setTextColor(if (erro) 0xFFE53935.toInt() else 0xFF4CAF50.toInt())
+        // Verde/vermelho escuros: contraste mínimo de 4,5:1 sobre o fundo branco (WCAG AA).
+        txtFeedback.setTextColor(if (erro) 0xFFC62828.toInt() else 0xFF2E7D32.toInt())
         txtFeedback.visibility = View.VISIBLE
         handler.removeCallbacks(esconderFeedback)  // antes, mensagens antigas apagavam as novas
         handler.postDelayed(esconderFeedback, 3_000)

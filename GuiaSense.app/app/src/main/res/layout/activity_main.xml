@@ -15,23 +15,23 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Oculos Sensorial"
+            android:text="Óculos Sensorial"
             android:textSize="28sp"
             android:textStyle="bold"
-            android:textColor="#1E88E5"
+            android:textColor="#1565C0"
             android:gravity="center"
             android:layout_marginBottom="8dp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Assistencia para navegacao"
+            android:text="Assistência para navegação"
             android:textSize="14sp"
             android:textColor="#666666"
             android:gravity="center"
             android:layout_marginBottom="24dp" />
 
-        <!-- CARD: CONEXAO DO OCULOS -->
+        <!-- CARD: CONEXÃO DO ÓCULOS -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -48,7 +48,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Conexao do Dispositivo"
+                    android:text="Conexão do Dispositivo"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="12dp" />
@@ -58,7 +58,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:text="Iniciar alertas no relógio"
-                    android:backgroundTint="#1E88E5"
+                    android:backgroundTint="#1565C0"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="8dp" />
+
+                <Button
+                    android:id="@+id/btn_permissoes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Garantir alertas com a tela apagada"
+                    android:backgroundTint="#424242"
                     android:textColor="#FFFFFF"
                     android:layout_marginBottom="8dp" />
 
@@ -67,7 +77,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Desconectado"
-                    android:textColor="#999999"
+                    android:textColor="#595959"
                     android:textSize="14sp" />
 
             </LinearLayout>
@@ -106,7 +116,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Distancia:"
+                        android:text="Distância:"
                         android:textSize="16sp" />
 
                     <TextView
@@ -116,7 +126,7 @@
                         android:text="--- m"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        android:textColor="#1E88E5" />
+                        android:textColor="#1565C0" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -139,7 +149,7 @@
                         android:text="---"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        android:textColor="#FF9800" />
+                        android:textColor="#9A4F00" />
                 </LinearLayout>
 
                 <!-- Barra visual de intensidade -->
@@ -178,7 +188,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Configuracao do Alcance"
+                    android:text="Configuração do Alcance"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="16dp" />
@@ -187,7 +197,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Modos Rapidos"
+                    android:text="Modos Rápidos"
                     android:textSize="14sp"
                     android:textColor="#666666"
                     android:layout_marginBottom="8dp" />
@@ -211,7 +221,7 @@
                             android:id="@+id/rb_perto"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Perto (1,00m)"
+                            android:text="Perto (1,00 m)"
                             android:gravity="center"
                             android:padding="12dp"
                             android:button="@null"
@@ -231,7 +241,7 @@
                             android:id="@+id/rb_medio"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Medio (1,50m)"
+                            android:text="Médio (1,50 m)"
                             android:gravity="center"
                             android:padding="12dp"
                             android:button="@null"
@@ -270,28 +280,28 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Min: 0,50m"
+                        android:text="Mín: 0,50 m"
                         android:textSize="12sp"
-                        android:textColor="#999999" />
+                        android:textColor="#595959" />
 
                     <TextView
                         android:id="@+id/txt_alcance_atual"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="1,00m"
+                        android:text="1,00 m"
                         android:textSize="14sp"
                         android:textStyle="bold"
-                        android:textColor="#1E88E5"
+                        android:textColor="#1565C0"
                         android:gravity="center" />
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Max: 2,00m"
+                        android:text="Máx: 2,00 m"
                         android:textSize="12sp"
-                        android:textColor="#999999"
+                        android:textColor="#595959"
                         android:gravity="end" />
                 </LinearLayout>
 
@@ -299,8 +309,8 @@
                     android:id="@+id/btn_salvar"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:text="Salvar Configuracao"
-                    android:backgroundTint="#4CAF50"
+                    android:text="Salvar Configuração"
+                    android:backgroundTint="#2E7D32"
                     android:textColor="#FFFFFF" />
 
                 <TextView
@@ -309,7 +319,7 @@
                     android:layout_height="wrap_content"
                     android:text=""
                     android:textSize="12sp"
-                    android:textColor="#4CAF50"
+                    android:textColor="#2E7D32"
                     android:gravity="center"
                     android:layout_marginTop="8dp" />
 
@@ -317,7 +327,7 @@
 
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- CARD: INFORMACOES DA VIBRACAO -->
+        <!-- CARD: INFORMAÇÕES DA VIBRAÇÃO -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -333,7 +343,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Como Funciona a Vibracao"
+                    android:text="Como Funciona a Vibração"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="12dp" />
