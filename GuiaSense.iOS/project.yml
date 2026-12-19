@@ -1,0 +1,47 @@
+# Gera o GuiaSense.xcodeproj com o XcodeGen (o .xcodeproj não vai para o Git).
+name: GuiaSense
+options:
+  bundleIdPrefix: com.guiasense
+  deploymentTarget: { iOS: "16.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  GuiaSense:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.guiasense.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Guia Sense
+        CFBundleDevelopmentRegion: pt-BR
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSBluetoothAlwaysUsageDescription: O Guia Sense usa o Bluetooth para receber os alertas de obstáculo do óculos, mesmo sem internet.
+        UIBackgroundModes: [bluetooth-central]
+  GuiaSenseTestes:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Testes]
+    dependencies: [{ target: GuiaSense }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+  GuiaSenseTestesTela:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [TestesTela]
+    dependencies: [{ target: GuiaSense }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  GuiaSense:
+    build: { targets: { GuiaSense: all, GuiaSenseTestes: [test], GuiaSenseTestesTela: [test] } }
+    test: { targets: [GuiaSenseTestes, GuiaSenseTestesTela] }
