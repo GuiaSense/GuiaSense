@@ -7,6 +7,10 @@
   Bluetooth (BLE); o app gera a notificação e o relógio vibra mesmo sem Wi-Fi.
 - Alcance cadastrado salvo na memória do óculos (vale offline e após reiniciar).
 - Envio imediato do estado ao banco quando a internet volta.
+- Tela do app ao vivo e ajuste do alcance por Bluetooth, sem internet.
+- TalkBack: textos falados sem emojis, avisos de conexão anunciados, títulos navegáveis e
+  alcance salvo sozinho ao ajustar o controle deslizante.
+- Ícone próprio do app e das notificações.
 - Ambiente de simulação `wokwi_offline` (firmware sem internet).
 - Documentação: [Manual do usuário](docs/MANUAL-USUARIO.md) (com [versão ilustrada em PDF](docs/manual/Manual-GuiaSense.pdf)),
   [Implantação e manutenção](docs/IMPLANTACAO.md) e este histórico.
@@ -20,6 +24,9 @@
 
 ### Corrigido
 - O óculos não alertava sem conexão com o Firebase.
+- Alertas falsos com o caminho livre: leituras fantasmas do sensor agora são filtradas.
+- Título do app sob a barra de status no Android 15+.
+- Teste de interface travava na permissão de Bluetooth (Android 12+).
 
 ## Rodada de testes da turma (27 correções)
 - Saúde do sensor (`sensor_ok`), aviso de óculos desconectado, portal com senha WPA2,

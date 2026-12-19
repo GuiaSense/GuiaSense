@@ -27,7 +27,8 @@ chegar primeiro:
 | Alerta ao relógio | ✔ por Bluetooth e Firebase | ✔ por **Bluetooth** |
 | Alcance usado | o do banco, lido a cada 2 s | o **último salvo** na memória do óculos (NVS) |
 | Estado no banco / site ao vivo | ✔ | ✘ — ao reconectar, o óculos envia o estado atual na hora |
-| Mudar o alcance | ✔ | ✘ (só pela internet) |
+| Tela do app ao vivo | ✔ | ✔ por Bluetooth |
+| Mudar o alcance | ✔ app e site | ✔ pelo app, por Bluetooth (o site precisa de internet) |
 
 No firmware, Wi-Fi, Firebase e portal rodam numa **tarefa separada** (`tarefaRede`): uma
 chamada de rede lenta ou sem resposta nunca atrasa a medição nem o Bluetooth. No app, o
@@ -49,6 +50,19 @@ enviado na hora em que o nível muda e a cada 1 s:
 | 3 | reservado |
 | 4–5 | distância em mm, int16 little-endian (−1 = sem obstáculo) |
 | 6–7 | alcance em mm, uint16 little-endian |
+
+Ajuste do alcance (celular → óculos): característica `6e8f0003-…` (escrita), 3 bytes: versão (1)
++ alcance em mm, uint16 little-endian, de 500 a 2000; fora disso o óculos ignora. O ajuste vale
+na hora, fica salvo e marcado como **pendente** até o óculos gravá-lo no banco: ao reconectar,
+o valor ajustado por Bluetooth prevalece sobre o do banco. A escrita não exige pareamento.
+
+No app, `CentralBle` mantém uma só conexão, dividida entre a tela e o serviço de alertas.
+
+### Filtro de leituras fantasmas
+
+Com o caminho livre, o VL53L0X em longo alcance inventa distâncias fracas e aleatórias, que ele
+mesmo marca como válidas. O `FiltroDistancia` (`alerta.h`) só confirma um obstáculo com leituras
+que concordam entre si: 2 em 3 com sinal forte (~60 ms) ou 5 em 7 com sinal fraco (~160 ms).
 
 Codificação em `alerta.h` (`montarPacoteBle`) e decodificação em `ProtocoloBle.kt`, com os
 mesmos vetores de teste nos dois lados.

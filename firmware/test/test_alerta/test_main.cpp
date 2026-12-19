@@ -149,6 +149,59 @@ void test_pacote_ble() {
   TEST_ASSERT_EQUAL_UINT8_ARRAY(c, p, BLE_TAMANHO);
 }
 
+// Mesmos vetores em ProtocoloBleTest.kt (app).
+void test_pacote_alcance_ble() {
+  const uint8_t a[] = {1, 0xDC, 0x05};
+  TEST_ASSERT_EQUAL_INT32(1500, lerPacoteAlcance(a, 3));
+  const uint8_t min[] = {1, 0xF4, 0x01}, max[] = {1, 0xD0, 0x07};
+  TEST_ASSERT_EQUAL_INT32(500, lerPacoteAlcance(min, 3));
+  TEST_ASSERT_EQUAL_INT32(2000, lerPacoteAlcance(max, 3));
+  const uint8_t baixo[] = {1, 0xF3, 0x01}, alto[] = {1, 0xD1, 0x07}, versao[] = {2, 0xDC, 0x05};
+  TEST_ASSERT_EQUAL_INT32(-1, lerPacoteAlcance(baixo, 3));
+  TEST_ASSERT_EQUAL_INT32(-1, lerPacoteAlcance(alto, 3));
+  TEST_ASSERT_EQUAL_INT32(-1, lerPacoteAlcance(versao, 3));
+  TEST_ASSERT_EQUAL_INT32(-1, lerPacoteAlcance(a, 2));
+  TEST_ASSERT_EQUAL_INT32(-1, lerPacoteAlcance(nullptr, 3));
+}
+
+// Fantasmas reais medidos com o caminho livre (mm, sinal fraco): nunca viram alerta.
+void test_filtro_ignora_fantasmas() {
+  const int32_t f[] = {292, 250, 143, 433, 305, 351, 158, 971, 52, 343, 122, 69, 327, 93, 186, 508, 0, 22};
+  FiltroDistancia filtro;
+  for (int volta = 0; volta < 20; volta++)
+    for (int32_t mm : f) {
+      TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, filtro.filtrar(mm, 15));
+      for (int i = 0; i < 2; i++) TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, filtro.filtrar(SEM_OBSTACULO_MM, 5));
+    }
+}
+
+void test_filtro_confirma_obstaculo_forte_em_2_leituras() {
+  FiltroDistancia f;
+  TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, f.filtrar(553, 105));
+  TEST_ASSERT_EQUAL_INT32(496, f.filtrar(496, 157));
+  TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, FiltroDistancia().filtrar(0, 500));  // uma só nunca basta
+}
+
+// Segurança: objeto escuro (sinal fraco) tem de ser avisado, mesmo se aproximando.
+void test_filtro_confirma_objeto_escuro_em_5_leituras() {
+  FiltroDistancia f;
+  int32_t d = SEM_OBSTACULO_MM;
+  for (int i = 0; i < 5; i++) {
+    TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, d);
+    d = f.filtrar(900 - i * 50, 15);
+  }
+  TEST_ASSERT_EQUAL_INT32(700, d);
+}
+
+void test_filtro_segura_falha_curta_e_depois_libera() {
+  FiltroDistancia f;
+  f.filtrar(400, 200);
+  TEST_ASSERT_EQUAL_INT32(400, f.filtrar(400, 200));
+  for (int i = 0; i < 3; i++) TEST_ASSERT_EQUAL_INT32(400, f.filtrar(SEM_OBSTACULO_MM, 0));
+  for (int i = 0; i < 10; i++) f.filtrar(SEM_OBSTACULO_MM, 0);
+  TEST_ASSERT_EQUAL_INT32(SEM_OBSTACULO_MM, f.filtrar(SEM_OBSTACULO_MM, 0));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_faixas_com_alcance_1m);
@@ -165,5 +218,10 @@ int main(int, char**) {
   RUN_TEST(test_timeouts_nao_seguidos_nao_derrubam_o_sensor);
   RUN_TEST(test_sensor_que_nao_iniciou_e_falha);
   RUN_TEST(test_pacote_ble);
+  RUN_TEST(test_pacote_alcance_ble);
+  RUN_TEST(test_filtro_ignora_fantasmas);
+  RUN_TEST(test_filtro_confirma_obstaculo_forte_em_2_leituras);
+  RUN_TEST(test_filtro_confirma_objeto_escuro_em_5_leituras);
+  RUN_TEST(test_filtro_segura_falha_curta_e_depois_libera);
   return UNITY_END();
 }

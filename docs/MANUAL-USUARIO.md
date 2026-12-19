@@ -68,8 +68,11 @@ Pelo app ou pelo site **https://guiasense.github.io/GuiaSense/**:
 As faixas acompanham o alcance: com 1,00 m, vibração forte abaixo de 0,40 m, média entre
 0,40 e 0,70 m, leve entre 0,70 e 1,00 m.
 
-O óculos recebe o novo alcance pela internet e **guarda na memória**: continua usando o
-último valor mesmo sem internet ou depois de desligado.
+O app manda o novo alcance direto para o óculos por **Bluetooth**, sem precisar de internet
+(o site usa a internet). O óculos **guarda na memória**: continua usando o último valor
+depois de desligado.
+
+Com o **TalkBack**, ajuste o controle deslizante e espere: o app salva sozinho e avisa.
 
 ## Funciona sem internet?
 
@@ -78,7 +81,8 @@ por **Bluetooth**. O celular gera a notificação e o relógio vibra. Sem intern
 
 - ✅ os alertas de obstáculo continuam;
 - ✅ o alcance usado é o último cadastrado;
-- ❌ não é possível **mudar** o alcance (isso vem pela internet);
+- ✅ a tela do app mostra a distância e o alerta ao vivo;
+- ✅ dá para **mudar** o alcance pelo app, com o celular perto do óculos;
 - ❌ o site não mostra o óculos ao vivo.
 
 Quando a internet volta, o óculos envia o estado atual ao banco sozinho.
@@ -95,7 +99,7 @@ Bluetooth ligado.
 | Alerta "Falha no sensor do óculos" | Não confie no caminho livre. Desligue e ligue o óculos; se persistir, procure quem fez a manutenção |
 | Os alertas param com a tela apagada | Refaça "Garantir alertas com a tela apagada" no app |
 | A rede GuiaSense-Setup não aparece | O óculos já está conectado a uma rede salva (ela só aparece depois de 3 minutos sem achar essa rede). Para trocar de rede, peça ajuda técnica |
-| O alcance mudou no app mas o óculos não obedece | O óculos está sem internet: ele aplica o novo valor quando reconectar |
+| O alcance mudou no app mas o óculos não obedece | Aproxime o celular, com o Bluetooth ligado, e ajuste de novo |
 
 ## Cuidados
 

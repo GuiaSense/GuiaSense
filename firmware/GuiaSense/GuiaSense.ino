@@ -64,6 +64,7 @@ using namespace guiasense;
 
 // ---------------------------------------------------------------- Firebase
 static const char* PATH_ALCANCE = "configuracoes/usuario_id/alcance_maximo";
+static const char* PATH_CONFIG  = "configuracoes/usuario_id";
 static const char* PATH_ESTADO  = "estado_dispositivo";
 
 // ---------------------------------------------------------------- Tempos
@@ -90,6 +91,11 @@ bool portalAberto = false;
 String ssidRede, senhaRede;   // rede que a tarefaRede tenta (vazia = só portal)
 
 volatile int32_t alcanceMaximo_mm = ALCANCE_PADRAO_MM;  // fonte da verdade (mm inteiros)
+// Alcance ajustado por Bluetooth: vale na hora e fica "pendente" até ser gravado no
+// banco, para o valor antigo do banco não desfazer o ajuste quando a internet voltar.
+portMUX_TYPE muxAlcance = portMUX_INITIALIZER_UNLOCKED;
+volatile int32_t alcanceRecebidoBle = -1;   // o callback do BLE escreve; o loop aplica
+volatile bool alcancePendente = false;
 volatile bool firebaseOnline = false;                  // a tarefaRede atualiza; o loop só lê
 
 // Última leitura do sensor: o loop escreve, a tarefaRede lê (seção crítica).
@@ -106,6 +112,7 @@ Nivel ultimoNivelEnviado = Nivel::Nenhuma;
 bool ultimoSensorOkEnviado = true;
 bool jaEnviouAlgo = false;
 SaudeSensor saudeSensor;
+FiltroDistancia filtro;       // descarta leituras fantasmas (ver alerta.h)
 bool sensorIniciado = false;
 unsigned long ultimaTentativaSensor = 0;
 unsigned long ultimoEnvio = 0;
@@ -178,16 +185,23 @@ int32_t lerDistancia_mm() {
 #ifdef SENSOR_SIMULADO
   uint16_t mm = map(analogRead(PINO_POT_SIMULADO), 0, 4095, 0, 2500);
   bool timeout = false;
+  uint16_t sinal = SINAL_FORTE;
 #else
   uint16_t mm = sensor.readRangeContinuousMillimeters();
   bool timeout = sensor.timeoutOccurred();
+  // Força do retorno do laser (1/128 MCPS): separa obstáculo real de leitura fantasma.
+  uint16_t sinal = timeout ? 0 : sensor.readReg16Bit(VL53L0X::RESULT_RANGE_STATUS + 6);
 #endif
   if (saudeSensor.registrar(timeout) && !saudeSensor.ok()) {
     Serial.println("[Sensor] ERRO: varios timeouts seguidos. Marcando sensor com falha.");
   }
   // Só desiste do sensor (e passa a tentar religar) quando ele já foi dado como falho.
-  if (!saudeSensor.ok()) sensorIniciado = false;
-  return leituraParaMm(mm, timeout);
+  if (!saudeSensor.ok()) {
+    sensorIniciado = false;
+    filtro.reiniciar();
+    return SEM_OBSTACULO_MM;
+  }
+  return filtro.filtrar(leituraParaMm(mm, timeout), sinal);
 }
 
 // =================================================================== Wi-Fi
@@ -277,15 +291,42 @@ void enviarEstado(int32_t distancia_mm, Nivel nivel, bool sensorOk) {
   ultimoEnvio = millis();
 }
 
+// Leva ao banco o alcance ajustado por Bluetooth (o banco e o site ficam iguais ao óculos).
+void enviarAlcancePendente() {
+  ultimaLeituraConfig = millis();
+  const int32_t valor = alcanceMaximo_mm;
+  FirebaseJson json;
+  json.set("alcance_maximo", valor / 1000.0f);
+  json.set("timestamp/.sv", "timestamp");
+  if (!Firebase.RTDB.updateNodeSilent(&fbdo, PATH_CONFIG, &json)) {
+    Serial.printf("[Config] Falha ao enviar o alcance ao banco: %s\r\n", fbdo.errorReason().c_str());
+    return;  // continua pendente: tenta de novo
+  }
+  bool concluido = false;
+  portENTER_CRITICAL(&muxAlcance);
+  // Só conclui se ninguém ajustou de novo enquanto enviava.
+  if (alcanceMaximo_mm == valor && alcanceRecebidoBle < 0) { alcancePendente = false; concluido = true; }
+  portEXIT_CRITICAL(&muxAlcance);
+  if (concluido) {
+    prefsCfg.putBool("alc_pend", false);
+    Serial.printf("[Config] Alcance %ld mm enviado ao banco.\r\n", (long)valor);
+  }
+}
+
 void lerAlcanceConfigurado() {
   ultimaLeituraConfig = millis();
   // getFloat aceita int, float e double. Importante: o RTDB grava 1.0 como "1"
   // (inteiro); a versão anterior só aceitava double e ignorava 1,00 m e 2,00 m.
   if (Firebase.RTDB.getFloat(&fbdo, PATH_ALCANCE)) {
     int32_t novo = alcanceParaMm(fbdo.to<float>());
-    if (novo != alcanceMaximo_mm) {
-      Serial.printf("[Config] Alcance alterado: %ld mm -> %ld mm\r\n", (long)alcanceMaximo_mm, (long)novo);
-      alcanceMaximo_mm = novo;
+    const int32_t antigo = alcanceMaximo_mm;
+    bool mudou = false;
+    portENTER_CRITICAL(&muxAlcance);
+    // Um ajuste por Bluetooth que chegou durante esta leitura tem prioridade.
+    if (!alcancePendente && alcanceRecebidoBle < 0 && novo != alcanceMaximo_mm) { alcanceMaximo_mm = novo; mudou = true; }
+    portEXIT_CRITICAL(&muxAlcance);
+    if (mudou) {
+      Serial.printf("[Config] Alcance alterado: %ld mm -> %ld mm\r\n", (long)antigo, (long)novo);
       prefsCfg.putInt("alcance_mm", novo);  // vale também offline e após reiniciar
     }
   }
@@ -293,12 +334,27 @@ void lerAlcanceConfigurado() {
 
 // ================================================================ Bluetooth
 #ifndef SEM_BLE
+// Roda na tarefa do Bluetooth: só guarda o valor; quem aplica e salva é o loop.
+class AoEscreverAlcance : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* ch) override {
+    NimBLEAttValue v = ch->getValue();
+    const int32_t mm = lerPacoteAlcance(v.data(), v.length());
+    if (mm < 0) return;  // inválido: mantém o alcance atual
+    portENTER_CRITICAL(&muxAlcance);
+    alcanceRecebidoBle = mm;
+    portEXIT_CRITICAL(&muxAlcance);
+  }
+};
+
 void iniciarBle() {
   NimBLEDevice::init("GuiaSense");
   NimBLEServer* servidor = NimBLEDevice::createServer();
   NimBLEService* servico = servidor->createService(GUIASENSE_BLE_SERVICO);
   chEstado = servico->createCharacteristic(GUIASENSE_BLE_ESTADO,
                                            NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
+  NimBLECharacteristic* chAlcance = servico->createCharacteristic(GUIASENSE_BLE_ALCANCE, NIMBLE_PROPERTY::WRITE);
+  static AoEscreverAlcance aoEscreverAlcance;
+  chAlcance->setCallbacks(&aoEscreverAlcance);
   servico->start();
   NimBLEAdvertising* anuncio = NimBLEDevice::getAdvertising();
   anuncio->addServiceUUID(GUIASENSE_BLE_SERVICO);
@@ -307,6 +363,27 @@ void iniciarBle() {
   Serial.println("[BLE] Anunciando como \"GuiaSense\".");
 }
 #endif
+
+// Aplica o alcance recebido por Bluetooth: vale já, e continua valendo após reiniciar.
+void aplicarAlcanceBle() {
+  bool mudou = false;
+  int32_t novo = -1;
+  portENTER_CRITICAL(&muxAlcance);
+  if (alcanceRecebidoBle >= 0) {
+    novo = alcanceRecebidoBle;
+    alcanceRecebidoBle = -1;
+    mudou = novo != alcanceMaximo_mm;
+    if (mudou) { alcanceMaximo_mm = novo; alcancePendente = true; }
+  }
+  portEXIT_CRITICAL(&muxAlcance);
+  if (novo < 0) return;
+  if (mudou) {
+    prefsCfg.putInt("alcance_mm", novo);
+    prefsCfg.putBool("alc_pend", true);
+    Serial.printf("[Config] Alcance alterado por Bluetooth: %ld mm\r\n", (long)novo);
+  }
+  ultimoEnvioBle = 0;  // confirma na hora: o próximo pacote já leva o alcance novo
+}
 
 // Envia o estado por Bluetooth quando o nível muda (na hora) e a cada 1 s.
 void publicarBle(int32_t distancia_mm, Nivel nivel, bool sensorOk) {
@@ -382,7 +459,10 @@ void tarefaRede(void*) {
           agora - ultimoEnvio >= INTERVALO_HEARTBEAT_MS) {
         enviarEstado(l.distancia_mm, l.nivel, l.sensorOk);
       }
-      if (millis() - ultimaLeituraConfig >= INTERVALO_CONFIG_MS) lerAlcanceConfigurado();
+      if (millis() - ultimaLeituraConfig >= INTERVALO_CONFIG_MS) {
+        if (alcancePendente) enviarAlcancePendente();
+        else lerAlcanceConfigurado();
+      }
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -399,6 +479,7 @@ void setup() {
   // Alcance salvo: o óculos já começa alertando com o último valor cadastrado.
   prefsCfg.begin("cfg", false);
   alcanceMaximo_mm = alcanceParaMm(prefsCfg.getInt("alcance_mm", ALCANCE_PADRAO_MM) / 1000.0f);
+  alcancePendente = prefsCfg.getBool("alc_pend", false);
   Serial.printf("[Config] Alcance salvo: %.2f m\r\n", alcanceMaximo_mm / 1000.0f);
 
 #ifndef SEM_BLE
@@ -427,6 +508,7 @@ void setup() {
 // ==================================================================== Loop
 // Só sensor e alerta: roda sempre, com ou sem internet.
 void loop() {
+  aplicarAlcanceBle();
   int32_t distancia_mm = lerDistancia_mm();
   bool sensorOk = saudeSensor.ok();
   Nivel nivel = sensorOk ? classificarMm(distancia_mm, alcanceMaximo_mm) : Nivel::Nenhuma;

@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.SeekBar
 import androidx.core.view.ViewCompat
 import androidx.test.core.app.ActivityScenario
@@ -52,6 +53,7 @@ class MainActivityUiTest {
     @Before
     fun abrirTela() {
         AppConfig.firebaseHabilitado = false
+        AppConfig.bluetoothHabilitado = false
         scenario = ActivityScenario.launch(MainActivity::class.java)
         pausa()
     }
@@ -184,11 +186,45 @@ class MainActivityUiTest {
         onView(withId(R.id.txt_intensidade)).check(matches(withText(containsString("Falha no sensor"))))
     }
 
+    @Test
+    fun semInternet_aTelaMostraOsDadosDoBluetooth() {
+        scenario.onActivity { it.aplicarPacoteBle(ProtocoloBle.Pacote(Nivel.MEDIA, 0.80, true, false, 1.50)) }
+        pausa()
+        onView(withId(R.id.txt_status_conexao)).check(matches(withText(containsString("por Bluetooth (ao vivo)"))))
+        onView(withId(R.id.txt_distancia)).check(matches(withText("0,80 m")))
+        onView(withId(R.id.txt_intensidade)).check(matches(withText("Média 🟠")))
+        onView(withId(R.id.txt_alcance_atual)).check(matches(withText("1,50 m")))  // o alcance do óculos
+    }
+
+    // ----------------------------------------------------------- TalkBack
+
+    @Test
+    fun talkBack_ouveTextosSemEmojisNemSimbolos() {
+        scenario.onActivity { it.aplicarEstado(EstadoOculos(0.35, Nivel.FORTE, System.currentTimeMillis())) }
+        onView(withId(R.id.txt_status_conexao)).check(matches(withContentDescription("Óculos conectado (ao vivo)")))
+        onView(withId(R.id.txt_distancia)).check(matches(withContentDescription("0,35 metros")))
+        onView(withId(R.id.txt_intensidade)).check(matches(withContentDescription("Forte")))
+        scenario.onActivity { it.aplicarEstado(EstadoOculos(0.35, Nivel.FORTE, System.currentTimeMillis() - 60_000)) }
+        onView(withId(R.id.txt_status_conexao)).check(matches(withContentDescription("Óculos offline")))
+        onView(withId(R.id.txt_distancia)).check(matches(withContentDescription("sem leitura")))
+    }
+
+    @Test
+    fun talkBack_ajustaOAlcanceESalvaSozinho() {
+        scenario.onActivity {
+            val sb = it.findViewById<SeekBar>(R.id.seekbar_alcance)
+            assertTrue(sb.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+            assertEquals("1,10 metros", ViewCompat.getStateDescription(sb).toString())
+        }
+        SystemClock.sleep(2_000)
+        onView(withId(R.id.txt_feedback)).check(matches(withText("Alcance de 1,10 m salvo (modo de teste)")))
+    }
+
     // ------------------------------------------------------ Monitoramento
 
     @Test
     fun botaoDeAlertas_iniciaEParaOServico() {
-        concederPermissaoDeNotificacao()
+        concederPermissoes()
         onView(withId(R.id.btn_conectar)).check(matches(withText("Iniciar alertas no relógio")))
 
         onView(withId(R.id.btn_conectar)).perform(click())
@@ -208,11 +244,12 @@ class MainActivityUiTest {
 
     // ------------------------------------------------------------ Apoio
 
-    private fun concederPermissaoDeNotificacao() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val inst = InstrumentationRegistry.getInstrumentation()
-            inst.uiAutomation.grantRuntimePermission(inst.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
-        }
+    /** Sem isso, a janela de permissão do Android cobre a tela e trava o teste. */
+    private fun concederPermissoes() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val permissoes = OculosBle.permissoesNecessarias().toMutableList()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permissoes += Manifest.permission.POST_NOTIFICATIONS
+        permissoes.forEach { inst.uiAutomation.grantRuntimePermission(inst.targetContext.packageName, it) }
     }
 
     private fun esperarAte(timeoutMs: Long = 5_000, condicao: () -> Boolean) {

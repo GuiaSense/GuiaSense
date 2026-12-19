@@ -126,7 +126,10 @@ class MonitorService : Service() {
 
     private val decisor = DecisorAlerta()
     /** Caminho direto óculos → celular por Bluetooth: funciona SEM internet. */
-    private var ble: OculosBle? = null
+    private val ouvinteBle = object : CentralBle.Ouvinte {
+        override fun aoReceber(pacote: ProtocoloBle.Pacote) = processarBle(pacote)
+        override fun aoMudarConexao(conectado: Boolean) = reavaliar(novoDado = false)
+    }
     private var situacaoAnterior: SituacaoOculos? = null
     private var ultimoAvisoSensorEm = Long.MIN_VALUE / 2
 
@@ -167,7 +170,7 @@ class MonitorService : Service() {
         if (!rodando) {
             rodando = true
             // O Bluetooth e a checagem de conexão começam já: não dependem da internet.
-            ble = OculosBle(this, ::processarBle) { reavaliar(novoDado = false) }.also { it.iniciar() }
+            CentralBle.entrar(this, ouvinteBle)
             handler.postDelayed(verificarConexao, VERIFICAR_CONEXAO_MS)
             autenticarEEscutar()
         }
@@ -177,8 +180,7 @@ class MonitorService : Service() {
     override fun onDestroy() {
         rodando = false
         handler.removeCallbacksAndMessages(null)
-        ble?.parar()
-        ble = null
+        CentralBle.sair(ouvinteBle)
         refEstado?.removeEventListener(listenerEstado)
         refOffset?.removeEventListener(listenerOffset)
         val nm = NotificationManagerCompat.from(this)
@@ -266,7 +268,7 @@ class MonitorService : Service() {
 
             SituacaoOculos.ONLINE -> {
                 atualizarNotificacaoServico(
-                    if (ble?.conectado == true) "Conectado ao óculos por Bluetooth (funciona sem internet)"
+                    if (CentralBle.conectado) "Conectado ao óculos por Bluetooth (funciona sem internet)"
                     else "Conectado ao óculos pela internet")
                 if (anterior == SituacaoOculos.OFFLINE || anterior == SituacaoOculos.SENSOR_COM_FALHA) {
                     NotificationManagerCompat.from(this).cancel(ID_NOTIF_AVISO) // voltou ao normal
@@ -297,9 +299,9 @@ class MonitorService : Service() {
     private fun alertar(nivel: Nivel, distancia: Double?) {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         val notif = NotificationCompat.Builder(this, canalDoNivel(nivel))
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Obstáculo: ${nivel.rotulo}")
-            .setContentText("Distância: ${AlertaVibracao.textoDistancia(distancia)}")
+            .setSmallIcon(R.drawable.ic_notificacao)
+            .setContentTitle("Obstáculo: ${AlertaVibracao.paraFala(nivel.rotulo)}")  // sem emoji: o TalkBack lê em voz alta
+            .setContentText(AlertaVibracao.paraFala("Distância: ${AlertaVibracao.textoDistancia(distancia)}"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setVibrate(PADRAO_VIBRACAO[nivel])  // usado em versões que leem da notificação
@@ -319,7 +321,7 @@ class MonitorService : Service() {
     private fun avisar(canal: String, padrao: LongArray, titulo: String, texto: String) {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         val notif = NotificationCompat.Builder(this, canal)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notificacao)
             .setContentTitle(titulo)
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
@@ -338,7 +340,7 @@ class MonitorService : Service() {
 
     private fun notificacaoServico(texto: String): Notification =
         NotificationCompat.Builder(this, CANAL_SERVICO)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notificacao)
             .setContentTitle("GuiaSense monitorando")
             .setContentText(texto)
             .setOngoing(true)

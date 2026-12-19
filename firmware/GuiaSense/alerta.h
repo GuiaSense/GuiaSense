@@ -137,6 +137,70 @@ class SaudeSensor {
 };
 
 // ----------------------------------------------------------------------------
+// Filtro de leituras fantasmas. Com o caminho LIVRE, o VL53L0X em longo alcance
+// inventa distâncias aleatórias (medido em 19/12/2026: 120 alertas falsos em 52 s),
+// que ele mesmo marca como válidas. Elas são fracas (sinal até 0,19 MCPS) e não se
+// repetem no mesmo lugar; um obstáculo real se repete. Por isso:
+//   - sinal FORTE: bastam 2 leituras coerentes nas 3 últimas   (~60 ms);
+//   - sinal FRACO (objeto escuro ou longe): 5 coerentes em 7   (~160 ms).
+// Objeto escuro NÃO é descartado, só leva um pouco mais para confirmar.
+constexpr uint16_t SINAL_FORTE = 38;        // 0,30 MCPS (registrador em 1/128 MCPS)
+constexpr int32_t TOLERANCIA_FORTE_MM = 200;
+constexpr int32_t TOLERANCIA_FRACA_MM = 300;
+constexpr int FILTRO_JANELA = 7;
+constexpr int FILTRO_JANELA_FORTE = 3;
+constexpr int FILTRO_MIN_FORTE = 2;
+constexpr int FILTRO_MIN_FRACA = 5;
+constexpr int FILTRO_SEGURAR = 5;           // leituras sem confirmação até dizer "livre"
+
+class FiltroDistancia {
+ public:
+  // Recebe UMA leitura (mm ou SEM_OBSTACULO_MM) e devolve a distância confirmada.
+  int32_t filtrar(int32_t mm, uint16_t sinal) {
+    for (int i = FILTRO_JANELA - 1; i > 0; i--) { mm_[i] = mm_[i - 1]; sinal_[i] = sinal_[i - 1]; }
+    mm_[0] = mm;
+    sinal_[0] = sinal;
+    if (n_ < FILTRO_JANELA) n_++;
+    int32_t d = grupo(FILTRO_JANELA_FORTE, FILTRO_MIN_FORTE, TOLERANCIA_FORTE_MM, SINAL_FORTE);
+    if (d < 0) d = grupo(FILTRO_JANELA, FILTRO_MIN_FRACA, TOLERANCIA_FRACA_MM, 0);
+    if (d >= 0) {
+      ultima_ = d;
+      segurar_ = FILTRO_SEGURAR;
+    } else if (segurar_ > 0) {
+      segurar_--;  // uma leitura perdida não apaga o obstáculo (nem repete a vibração)
+    } else {
+      ultima_ = SEM_OBSTACULO_MM;
+    }
+    return ultima_;
+  }
+
+  void reiniciar() { n_ = 0; segurar_ = 0; ultima_ = SEM_OBSTACULO_MM; }
+
+ private:
+  // Leitura mais recente que concorda com pelo menos `minimo` da janela, ou -1.
+  int32_t grupo(int janela, int minimo, int32_t tolerancia, uint16_t sinalMin) const {
+    const int n = n_ < janela ? n_ : janela;
+    for (int i = 0; i < n; i++) {
+      if (mm_[i] < 0 || sinal_[i] < sinalMin) continue;
+      int iguais = 0;
+      for (int j = 0; j < n; j++) {
+        if (mm_[j] < 0 || sinal_[j] < sinalMin) continue;
+        const int32_t dif = mm_[i] > mm_[j] ? mm_[i] - mm_[j] : mm_[j] - mm_[i];
+        if (dif <= tolerancia) iguais++;
+      }
+      if (iguais >= minimo) return mm_[i];
+    }
+    return SEM_OBSTACULO_MM;
+  }
+
+  int32_t mm_[FILTRO_JANELA] = {};
+  uint16_t sinal_[FILTRO_JANELA] = {};
+  int n_ = 0;
+  int segurar_ = 0;
+  int32_t ultima_ = SEM_OBSTACULO_MM;
+};
+
+// ----------------------------------------------------------------------------
 // Pacote Bluetooth (BLE): caminho direto óculos → celular, que funciona SEM
 // internet. O app decodifica em ProtocoloBle.kt (mesmos casos de teste).
 //   byte 0      versão do protocolo (1)
@@ -166,6 +230,18 @@ inline void montarPacoteBle(uint8_t out[BLE_TAMANHO], Nivel nivel, int32_t dista
   out[5] = du >> 8;
   out[6] = a & 0xFF;
   out[7] = (a >> 8) & 0xFF;
+}
+
+// Ajuste do alcance por Bluetooth (celular → óculos), para funcionar SEM internet:
+//   byte 0      versão (1)
+//   bytes 1..2  alcance em mm, uint16 little-endian (500 a 2000)
+// Devolve o alcance em mm, ou -1 se o pacote for inválido (o ajuste é ignorado).
+constexpr size_t BLE_TAMANHO_ALCANCE = 3;
+#define GUIASENSE_BLE_ALCANCE "6e8f0003-5a1d-4b2c-9f3e-6d7a0c1b2e40"
+inline int32_t lerPacoteAlcance(const uint8_t* b, size_t n) {
+  if (b == nullptr || n != BLE_TAMANHO_ALCANCE || b[0] != BLE_VERSAO) return -1;
+  const int32_t mm = b[1] | (b[2] << 8);
+  return (mm < ALCANCE_MIN_MM || mm > ALCANCE_MAX_MM) ? -1 : mm;
 }
 
 }  // namespace guiasense

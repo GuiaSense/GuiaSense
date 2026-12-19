@@ -114,4 +114,14 @@ class AlertaVibracaoTest {
         assertTrue(AlertaVibracao.textoFaixas(1.0).contains("menos de 0,40 m → Vibração Forte"))
         assertFalse(AlertaVibracao.textoFaixas(1.0).contains("&lt;"))
     }
+
+    @Test fun textoFaladoPeloTalkBack() {
+        assertEquals("Forte", AlertaVibracao.paraFala("Forte 🔴"))
+        assertEquals("Nenhuma", AlertaVibracao.paraFala("Nenhuma ⚪"))
+        assertEquals("sem leitura", AlertaVibracao.paraFala("---"))
+        assertEquals("Livre (sem obstáculo)", AlertaVibracao.paraFala("Livre (sem obstáculo)"))
+        assertEquals("Óculos conectado, mas o sensor está com falha",
+            AlertaVibracao.paraFala("⚠️ Óculos conectado, mas o sensor está com falha"))
+        assertEquals("menos de 0,40 metros: Vibração Forte", AlertaVibracao.paraFala("• menos de 0,40 m → Vibração Forte"))
+    }
 }

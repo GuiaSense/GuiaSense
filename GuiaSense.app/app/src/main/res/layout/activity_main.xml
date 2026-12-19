@@ -15,7 +15,8 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Óculos Sensorial"
+            android:accessibilityHeading="true"
+                    android:text="Óculos Sensorial"
             android:textSize="28sp"
             android:textStyle="bold"
             android:textColor="#1565C0"
@@ -48,6 +49,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
                     android:text="Conexão do Dispositivo"
                     android:textSize="18sp"
                     android:textStyle="bold"
@@ -74,6 +76,7 @@
 
                 <TextView
                     android:id="@+id/txt_status_conexao"
+                    android:accessibilityLiveRegion="polite"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Desconectado"
@@ -101,6 +104,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
                     android:text="Status do Sensor"
                     android:textSize="18sp"
                     android:textStyle="bold"
@@ -110,6 +114,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
+                    android:screenReaderFocusable="true"
                     android:layout_marginBottom="12dp">
 
                     <TextView
@@ -133,6 +138,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
+                    android:screenReaderFocusable="true"
                     android:layout_marginBottom="12dp">
 
                     <TextView
@@ -155,6 +161,7 @@
                 <!-- Barra visual de intensidade -->
                 <View
                     android:id="@+id/view_barra_intensidade"
+                    android:importantForAccessibility="no"
                     android:layout_width="match_parent"
                     android:layout_height="8dp"
                     android:background="#E0E0E0"
@@ -162,6 +169,7 @@
 
                 <View
                     android:id="@+id/view_intensidade"
+                    android:importantForAccessibility="no"
                     android:layout_width="0dp"
                     android:layout_height="8dp"
                     android:background="#FF9800"
@@ -188,6 +196,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
                     android:text="Configuração do Alcance"
                     android:textSize="18sp"
                     android:textStyle="bold"
@@ -222,6 +231,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="Perto (1,00 m)"
+                            android:contentDescription="Modo perto, 1 metro"
                             android:gravity="center"
                             android:padding="12dp"
                             android:button="@null"
@@ -242,6 +252,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="Médio (1,50 m)"
+                            android:contentDescription="Modo médio, 1 metro e meio"
                             android:gravity="center"
                             android:padding="12dp"
                             android:button="@null"
@@ -280,12 +291,14 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:importantForAccessibility="no"
                         android:text="Mín: 0,50 m"
                         android:textSize="12sp"
                         android:textColor="#595959" />
 
                     <TextView
                         android:id="@+id/txt_alcance_atual"
+                        android:importantForAccessibility="no"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -299,6 +312,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:importantForAccessibility="no"
                         android:text="Máx: 2,00 m"
                         android:textSize="12sp"
                         android:textColor="#595959"
@@ -315,6 +329,7 @@
 
                 <TextView
                     android:id="@+id/txt_feedback"
+                    android:accessibilityLiveRegion="polite"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -343,6 +358,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
                     android:text="Como Funciona a Vibração"
                     android:textSize="18sp"
                     android:textStyle="bold"

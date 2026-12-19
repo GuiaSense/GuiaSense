@@ -17,6 +17,8 @@ import java.util.UUID
 object ProtocoloBle {
     val SERVICO: UUID = UUID.fromString("6e8f0001-5a1d-4b2c-9f3e-6d7a0c1b2e40")
     val ESTADO: UUID = UUID.fromString("6e8f0002-5a1d-4b2c-9f3e-6d7a0c1b2e40")
+    /** Ajuste do alcance (celular → óculos): versão (1) + alcance em mm, uint16 little-endian. */
+    val ALCANCE: UUID = UUID.fromString("6e8f0003-5a1d-4b2c-9f3e-6d7a0c1b2e40")
     /** Descritor padrão do BLE para ligar as notificações (CCCD). */
     val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
@@ -31,6 +33,12 @@ object ProtocoloBle {
         val oculosOnlineNoFirebase: Boolean,
         val alcanceM: Double,
     )
+
+    /** Pacote de ajuste do alcance (sempre dentro da faixa que o óculos aceita). */
+    fun codificarAlcance(alcanceM: Double): ByteArray {
+        val mm = Math.round(AlertaVibracao.limitarAlcance(alcanceM) * 1000.0).toInt()
+        return byteArrayOf(VERSAO.toByte(), (mm and 0xFF).toByte(), (mm shr 8).toByte())
+    }
 
     /** Decodifica o pacote; null se o formato não for reconhecido (nunca inventa um alerta). */
     fun decodificar(b: ByteArray?): Pacote? {

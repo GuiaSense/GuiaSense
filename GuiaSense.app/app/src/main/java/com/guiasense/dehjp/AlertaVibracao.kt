@@ -119,6 +119,20 @@ object AlertaVibracao {
     fun textoDistancia(distanciaM: Double?): String =
         if (distanciaM == null || distanciaM < 0) "Livre (sem obstáculo)" else metros(distanciaM)
 
+    /**
+     * Texto para o leitor de tela (TalkBack): sem emojis nem símbolos, "m" vira "metros" e
+     * "---" vira "sem leitura".
+     */
+    fun paraFala(texto: String): String =
+        if (texto.trim() == "---") "sem leitura"
+        else texto
+            .replace(Regex("(\\d) m\\b"), "$1 metros")
+            .replace("→", ":")
+            .replace(Regex("[\\p{So}\\p{Cs}\\uFE0F•]"), "")
+            .replace(Regex("[ \\t]+"), " ")
+            .replace(" :", ":")
+            .lines().joinToString("\n") { it.trim() }.trim()
+
     fun textoFaixas(alcanceM: Double): String {
         val forte = alcanceM * FRACAO_FORTE
         val media = alcanceM * FRACAO_MEDIA

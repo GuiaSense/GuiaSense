@@ -37,6 +37,7 @@ class AcessibilidadeTest {
     @Before
     fun abrirTela() {
         AppConfig.firebaseHabilitado = false
+        AppConfig.bluetoothHabilitado = false
         scenario = ActivityScenario.launch(MainActivity::class.java)
         pausa()
     }
