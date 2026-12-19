@@ -34,17 +34,40 @@ jobs:
         run: brew install xcodegen && xcodegen generate
       - name: Testes
         run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
-          xcodebuild test -project GuiaSense.xcodeproj -scheme GuiaSense -destination "id=$ID" \
-            -resultBundlePath build/testes.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee testes.log | grep -E "error:|Test Case|Executed|\*\*"
+          # Simulador de iPhone 11 Pro Max; se o Xcode não o oferecer, usa um iPhone disponível.
+          ID=$(xcrun simctl create Demo "iPhone 11 Pro Max" 2>/dev/null) || ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          xcrun simctl bootstatus "$ID" -b
+          mkdir -p telas
+          xcodebuild build-for-testing -project GuiaSense.xcodeproj -scheme GuiaSense -destination "id=$ID" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee testes.log | grep -E "error:|\*\*"
+          xcrun simctl io "$ID" recordVideo --codec h264 --force telas/video.mp4 &
+          VIDEO=$!
+          RES=0
+          xcodebuild test-without-building -project GuiaSense.xcodeproj -scheme GuiaSense -destination "id=$ID" \
+            -derivedDataPath build -parallel-testing-enabled NO -resultBundlePath testes.xcresult 2>&1 \
+            | tee -a testes.log | grep -E "error:|Test Case|Executed|\*\*" || RES=$?
+          kill -INT $VIDEO; wait $VIDEO || true
+          exit $RES
+      - name: Separar as fotos
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path testes.xcresult --output-path fotos
+          python3 - <<'PY'
+          import json, re, shutil
+          for t in json.load(open("fotos/manifest.json")):
+              for a in t["attachments"]:
+                  m = re.match(r"(\d-[a-z-]+)", a.get("suggestedHumanReadableName", ""))
+                  if m: shutil.copy("fotos/" + a["exportedFileName"], f"telas/{m.group(1)}.png")
+          PY
+          ls -la telas
       - name: Mostrar erros
         if: failure()
         run: grep -E "error:" testes.log | sort -u | head -9 | sed 's/^/::error::/' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: resultado-dos-testes
-          path: GuiaSense.iOS/build/testes.xcresult
+          name: telas-do-iphone
+          path: GuiaSense.iOS/telas
 
   ipa:
     name: Gerar o .ipa

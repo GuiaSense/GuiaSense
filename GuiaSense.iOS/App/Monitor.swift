@@ -34,9 +34,20 @@ final class Monitor: ObservableObject {
         ble.aoReceber = { [weak self] in self?.receber($0) }
         ble.aoMudar = { [weak self] in self?.reavaliar() }
         if modoTeste {
-            receber(ProtocoloBle.Pacote(nivel: .media, distancia: 0.65, sensorOk: true, alcance: 1.0))
+            mostrarExemplo(UserDefaults.standard.string(forKey: "estado") ?? "media")
         } else if alertasLigados {
             ble.iniciar()  // inclusive quando o iOS reabre o app em segundo plano
+        }
+    }
+
+    /// Estados de exemplo dos testes de tela: "-teste -estado forte".
+    private func mostrarExemplo(_ estado: String) {
+        let exemplos: [String: (Nivel, Double?)] = ["leve": (.leve, 0.85), "media": (.media, 0.65), "forte": (.forte, 0.25)]
+        let (nivel, distancia) = exemplos[estado] ?? (.nenhuma, nil)
+        receber(ProtocoloBle.Pacote(nivel: nivel, distancia: distancia, sensorOk: estado != "falha", alcance: 1.0))
+        if estado == "offline" {
+            ultimoMs = agoraMs - 60_000
+            reavaliar()
         }
     }
 
