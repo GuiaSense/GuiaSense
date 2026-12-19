@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TelaPrincipal: View {
     @EnvironmentObject private var m: Monitor
+    @Environment(\.dynamicTypeSize) private var tamanhoLetra
 
     private var aoVivo: Bool { m.situacao == .online }
 
@@ -47,9 +48,15 @@ struct TelaPrincipal: View {
 
     private var secaoAlcance: some View {
         Section {
-            HStack {
+            // Com letra grande, um embaixo do outro: lado a lado o texto era cortado.
+            if tamanhoLetra.isAccessibilitySize {
                 modo("Perto", 1.0)
                 modo("Médio", 1.5)
+            } else {
+                HStack {
+                    modo("Perto", 1.0)
+                    modo("Médio", 1.5)
+                }
             }
             Text(AlertaVibracao.metros(m.alcance))
                 .font(.title3.bold())
